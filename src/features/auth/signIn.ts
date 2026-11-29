@@ -4,6 +4,7 @@
  */
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { makeRedirectUri } from 'expo-auth-session';
+import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
@@ -16,6 +17,8 @@ export const authRedirectUri = (): string => makeRedirectUri({ scheme: 'nhip', p
 export async function isAppleSignInAvailable(): Promise<boolean> {
   if (Platform.OS === 'web') return true; // via OAuth redirect
   if (Platform.OS !== 'ios') return false;
+  // The free, self-signed build has no Sign in with Apple capability: Google only.
+  if ((Constants.expoConfig?.extra as { freeSigning?: boolean } | undefined)?.freeSigning) return false;
   return AppleAuthentication.isAvailableAsync();
 }
 

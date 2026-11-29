@@ -127,6 +127,20 @@ Không cần huấn luyện mô hình: Nhịp học từ chính dữ liệu củ
 
 Khởi động nhanh: thẻ **"Giúp Nhịp hiểu bạn nhanh hơn"** trên Hôm nay → 2 câu hỏi (hay trễ giờ? tập trung lúc nào?); hoặc Cài đặt → **Nhịp hiểu về bạn** → dán ghi chú cũ (`learn-style` chỉ đề xuất, bạn chọn từ nào giữ; nội dung dán không được lưu). Trang này cho xem, sửa, tắt học hoặc xoá toàn bộ hồ sơ. Bảng: `habit_settings`, `vocab_entries`, `ai_corrections` (migration 006, RLS theo người dùng, có trong file xuất dữ liệu).
 
+## Cài lên iPhone miễn phí (Mac + Apple ID thường)
+
+Không cần Apple Developer 99 USD/năm. Đổi lại: app hết hạn sau **7 ngày** (cắm máy, bấm Run lại — dữ liệu giữ nguyên; Nhịp tự nhắc trước 1 ngày), tối đa 3 app tự ký trên một iPhone, không có Apple Push và không có "Đăng nhập bằng Apple" (dùng Google). Với `NHIP_FREE_SIGNING=1`, app tự lên lịch **trên máy** các nhắc nhở mà bình thường máy chủ gửi: tóm tắt sáng, tổng kết tối (5 ngày tới), hạn chót (8 nhắc gần nhất), cùng nhắc trước giờ bắt đầu khối việc — tất cả trong giới hạn 64 thông báo chờ của iOS, làm mới mỗi lần mở app. Ghi âm khi khoá màn hình vẫn chạy (chế độ nền `audio` không cần tài khoản trả phí).
+
+1. **Trên Mac:** cài Xcode (App Store), Node.js LTS; Xcode → Settings → Accounts → **+** → Apple ID (tạo "Personal Team").
+2. **iPhone:** Cài đặt → Quyền riêng tư & Bảo mật → **Chế độ nhà phát triển** → Bật (máy khởi động lại). Cắm iPhone vào Mac bằng cáp, bấm "Tin cậy".
+3. **Code:** `git clone …`, `npm install`, tạo `.env` có `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `NHIP_FREE_SIGNING=1`, `NHIP_BUNDLE_ID=com.<tên-bạn>.nhip` (phải là mã chưa ai dùng).
+4. `npm run ios:free` — sinh dự án iOS và mở Xcode.
+5. **Xcode:** chọn target **Nhịp** → Signing & Capabilities → Team = Personal Team của bạn. Product → Scheme → Edit Scheme → Run → Build Configuration = **Release** (để app chạy không cần máy tính). Chọn iPhone của bạn ở thanh trên → bấm **▶ Run**.
+6. **iPhone, lần đầu:** Cài đặt → Cài đặt chung → **Quản lý VPN & Thiết bị** → Apple ID của bạn → **Tin cậy**. Mở Nhịp, đăng nhập Google, bật thông báo.
+7. **Mỗi 7 ngày:** cắm máy, mở Xcode (`xed ios`), bấm ▶ Run. Muốn cập nhật code mới: `git pull` rồi `npm run ios:free` lại.
+
+Supabase → Auth → Redirect URLs phải có `nhip://auth/callback`.
+
 ## Claude tự sửa lỗi (chỉ tài khoản quản trị)
 
 Luồng: app của **admin** gặp lỗi bất ngờ (treo màn hình, hàm máy chủ trả 5xx, ghi dữ liệu thất bại) hoặc admin bấm **Cài đặt → Claude tự sửa lỗi → Gửi cho Claude** → hàm `report-error` lược bỏ email, số điện thoại, mã định danh, token, đoạn trích nội dung → gộp lỗi trùng theo dấu vân tay → tạo **issue** nhãn `auto-bug` có `@claude` → workflow `.github/workflows/claude.yml` chạy **Claude Code bằng gói Pro của bạn** → tái hiện bằng test, sửa, `npm run check`, mở **PR** (không tự gộp) → bạn duyệt và bấm Merge → `ci.yml` chạy kiểm tra → `deploy.yml` tự triển khai migrations, Edge Functions và bản web. App iPhone vẫn cập nhật qua EAS Build/TestFlight.

@@ -36,6 +36,17 @@ export const vi = {
     blockStartBody: (range: string, minutes: number) => `${range} · còn ${minutes} phút`,
     actionStart: 'Bắt đầu',
     actionSnooze: 'Hoãn 15 phút',
+    morningTitle: 'Chào buổi sáng ☀️',
+    morningBody: (blocks: number, due: number) =>
+      blocks === 0 && due === 0
+        ? 'Hôm nay chưa có gì xếp lịch — mở Nhịp để lên kế hoạch.'
+        : [blocks ? `${blocks} khối việc` : null, due ? `${due} hạn chót` : null].filter(Boolean).join(' · ') + ' hôm nay. Chạm để xem.',
+    eveningTitle: 'Tổng kết hôm nay',
+    eveningBody: 'Đánh dấu việc đã xong và ghi thời gian thật — 1 phút thôi.',
+    deadlineTitle: (title: string) => `Hạn chót: ${title}`,
+    deadlineBody: (left: string) => `Còn ${left}. Chạm để xem việc.`,
+    expiryTitle: 'Nhịp cần cài lại trong 1 ngày',
+    expiryBody: 'Bản tự ký hết hạn sau 7 ngày. Cắm iPhone vào Mac và bấm Run trong Xcode — dữ liệu vẫn giữ nguyên.',
   },
 
   states: {

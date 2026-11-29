@@ -15,12 +15,17 @@ import {
   ACTION_SNOOZE,
   ACTION_START,
   configureNotifications,
+  freeBuildAt,
+  localOnlyReminders,
   notificationsSupported,
   registerPushToken,
   routeFromUrl,
   snooze,
+  syncLocalDigests,
   syncLocalReminders,
 } from '../lib/notifications/localAdapter';
+import { desiredDigests, DIGEST_BUDGET, FREE_SIGNING_DAYS } from '../lib/notifications/digest';
+import { IOS_PENDING_LIMIT } from '../lib/notifications/local';
 import { rulesFromSettings } from '../lib/settings/rules';
 
 export function useNotifications(): void {
@@ -66,12 +71,37 @@ export function useNotifications(): void {
   useEffect(() => {
     if (!enabled || !blocks || !tasks) return;
     const rules = rulesFromSettings(settings);
+    const now = Date.now();
     void syncLocalReminders(reminderBlocks, {
-      now: Date.now(),
+      now,
       offsetMinutes: rules.startOffsetMinutes,
       quietHours: rules.quietHours,
       tz: rules.tz,
-    }).catch(() => undefined);
+      // Free build: leave room under iOS's 64 for the local brief/review/deadline reminders.
+      limit: localOnlyReminders ? IOS_PENDING_LIMIT - DIGEST_BUDGET : undefined,
+    })
+      .then(() => {
+        if (!localOnlyReminders) return;
+        const r = settings?.reminders;
+        return syncLocalDigests(
+          desiredDigests({
+            now,
+            tz: rules.tz,
+            tasks: tasks.filter((t) => !t.parent_task_id),
+            blocks: reminderBlocks,
+            expiresAt: freeBuildAt ? freeBuildAt + FREE_SIGNING_DAYS * 86_400_000 : null,
+            settings: {
+              morningEnabled: r?.morning_brief_enabled ?? true,
+              morningTime: r?.morning_brief_time ?? '07:00',
+              eveningEnabled: r?.evening_review_enabled ?? true,
+              eveningTime: r?.evening_review_time ?? '21:30',
+              deadlineOffsetsMinutes: r?.deadline_offsets_minutes ?? [10080, 1440],
+              quietHours: rules.quietHours,
+            },
+          }),
+        );
+      })
+      .catch(() => undefined);
   }, [enabled, reminderBlocks, settings, blocks, tasks, foregroundTick]);
 
   // Taps and action buttons.
