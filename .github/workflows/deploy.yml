@@ -60,6 +60,7 @@ jobs:
       # Public values (the anon key is meant to be public; RLS protects the data).
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.EXPO_PUBLIC_VAPID_PUBLIC_KEY }}
       EXPO_PUBLIC_GITHUB_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4

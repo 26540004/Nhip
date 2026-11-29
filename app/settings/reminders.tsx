@@ -54,9 +54,17 @@ export default function RemindersSettings() {
 
   return (
     <Screen title={vi.reminders.title} right={<HeaderIconButton icon="close" label={vi.common.close} onPress={close} />}>
-      {Platform.OS === 'web' ? (
+      {perm === 'unsupported' && Platform.OS === 'web' ? (
         <AppText variant="secondary" tone="muted">
           {vi.reminders.webNote}
+        </AppText>
+      ) : perm === 'needs-install' ? (
+        <Card>
+          <AppText variant="secondary">{vi.reminders.needsInstall}</AppText>
+        </Card>
+      ) : perm === 'granted' && Platform.OS === 'web' ? (
+        <AppText variant="secondary" tone="muted">
+          {vi.reminders.enabledWeb}
         </AppText>
       ) : perm === 'undetermined' ? (
         <Card>
@@ -65,7 +73,7 @@ export default function RemindersSettings() {
         </Card>
       ) : perm === 'denied' ? (
         <AppText variant="secondary" tone="warning">
-          {vi.reminders.denied}
+          {Platform.OS === 'web' ? vi.reminders.deniedWeb : vi.reminders.denied}
         </AppText>
       ) : null}
 

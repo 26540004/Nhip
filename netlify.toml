@@ -1,0 +1,21 @@
+# Netlify: connect the GitHub repo once (Add new site → Import from Git) and every push to
+# main rebuilds and publishes automatically. Set the EXPO_PUBLIC_* values in
+# Site configuration → Environment variables (public values only — never service_role).
+[build]
+  command = "npx expo export --platform web"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Single-page app: every route (/task/…, /settings/…) serves index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# The service worker must never be cached, or reminders/updates could run old code.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

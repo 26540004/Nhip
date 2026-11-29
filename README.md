@@ -127,6 +127,22 @@ Không cần huấn luyện mô hình: Nhịp học từ chính dữ liệu củ
 
 Khởi động nhanh: thẻ **"Giúp Nhịp hiểu bạn nhanh hơn"** trên Hôm nay → 2 câu hỏi (hay trễ giờ? tập trung lúc nào?); hoặc Cài đặt → **Nhịp hiểu về bạn** → dán ghi chú cũ (`learn-style` chỉ đề xuất, bạn chọn từ nào giữ; nội dung dán không được lưu). Trang này cho xem, sửa, tắt học hoặc xoá toàn bộ hồ sơ. Bảng: `habit_settings`, `vocab_entries`, `ai_corrections` (migration 006, RLS theo người dùng, có trong file xuất dữ liệu).
 
+## Bản web: tự cập nhật + thông báo (miễn phí, không cần Mac)
+
+**Tự cập nhật** — chọn một trong hai, sau đó mỗi lần code trên `main` thay đổi (kể cả PR Claude sửa lỗi bạn bấm Merge) web tự dựng lại và các máy đã cài nhận bản mới ở lần mở sau:
+- **Netlify:** Add new site → Import from Git → chọn kho. `netlify.toml` đã có lệnh build, thư mục `dist`, chuyển mọi đường dẫn về `index.html`. Thêm biến môi trường `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_VAPID_PUBLIC_KEY` trong Site configuration → Environment variables.
+- **EAS Hosting:** workflow `deploy.yml` (xem mục "Claude tự sửa lỗi" bước 5) + biến `EXPO_PUBLIC_VAPID_PUBLIC_KEY`.
+
+**Thông báo (Web Push)** — iPhone (iOS 16.4+, app đã **Thêm vào Màn hình chính**, mở từ biểu tượng), Chrome/Edge trên máy tính và Android. Không cần Apple Developer. Máy chủ (`push-dispatch`, 5 phút/lần) gửi tóm tắt sáng, tổng kết tối, nhắc hạn chót và — riêng bản web — **nhắc trước giờ bắt đầu khối việc**. Mã hoá theo RFC 8291 (kiểm bằng bộ dữ liệu mẫu của RFC), xác thực VAPID (RFC 8292); chỉ gửi tới dịch vụ push thật (Apple/Google/Mozilla/Microsoft); đăng ký hết hạn tự bị xoá. Cài đặt một lần:
+```bash
+node scripts/vapid-keys.mjs            # in ra cặp khoá — KHÔNG commit, không dán vào chat
+npx supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=https://<địa-chỉ-web>
+npx supabase db push && npx supabase functions deploy push-dispatch
+```
+Khoá **công khai** đặt thêm vào web: `EXPO_PUBLIC_VAPID_PUBLIC_KEY=…` (Netlify/EAS/`.env`). Rồi trong app: Cài đặt → Nhắc nhở → **Bật thông báo** (trên iPhone phải mở Nhịp từ Màn hình chính; mở trong tab Safari app sẽ hướng dẫn cài).
+
+**Ghi âm trên web:** chép lời và tóm tắt AI chạy y như app (làm trên máy chủ). Khác biệt duy nhất: micro dừng nếu khoá máy hoặc chuyển app, nên Nhịp **giữ màn hình sáng** trong lúc ghi (Screen Wake Lock; iPhone app từ Màn hình chính: iOS 18.4+). Nếu đang dùng cả app iPhone tự ký lẫn bản web trên cùng điện thoại, nhắc trước khối việc có thể đến hai lần — tắt thông báo ở một bên.
+
 ## Cài lên iPhone miễn phí (Mac + Apple ID thường)
 
 Không cần Apple Developer 99 USD/năm. Đổi lại: app hết hạn sau **7 ngày** (cắm máy, bấm Run lại — dữ liệu giữ nguyên; Nhịp tự nhắc trước 1 ngày), tối đa 3 app tự ký trên một iPhone, không có Apple Push và không có "Đăng nhập bằng Apple" (dùng Google). Với `NHIP_FREE_SIGNING=1`, app tự lên lịch **trên máy** các nhắc nhở mà bình thường máy chủ gửi: tóm tắt sáng, tổng kết tối (5 ngày tới), hạn chót (8 nhắc gần nhất), cùng nhắc trước giờ bắt đầu khối việc — tất cả trong giới hạn 64 thông báo chờ của iOS, làm mới mỗi lần mở app. Ghi âm khi khoá màn hình vẫn chạy (chế độ nền `audio` không cần tài khoản trả phí).

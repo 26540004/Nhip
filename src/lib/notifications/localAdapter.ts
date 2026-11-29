@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { vi } from '../../i18n/vi';
 import { requireSupabase } from '../api/supabase';
+import { enableWebPush, webPushState } from './webPush';
 import { desiredReminders, diffReminders, type LocalReminder, type ReminderBlock, type ReminderOptions } from './local';
 
 export const BLOCK_CATEGORY = 'block-start';
@@ -42,15 +43,19 @@ export async function configureNotifications(): Promise<void> {
   ]);
 }
 
-export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
+/** 'needs-install': iPhone web app opened in a Safari tab — push needs the Home Screen app. */
+export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported' | 'needs-install';
 
 export async function getPermission(): Promise<PermissionState> {
+  if (Platform.OS === 'web') return webPushState().catch(() => 'unsupported' as const);
   if (!notificationsSupported) return 'unsupported';
   const p = await Notifications.getPermissionsAsync();
   return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
 }
 
 export async function requestPermission(): Promise<PermissionState> {
+  // Web: subscribe this browser to server reminders (Web Push).
+  if (Platform.OS === 'web') return enableWebPush().catch(() => 'undetermined' as const); // keep the button: try again
   if (!notificationsSupported) return 'unsupported';
   const p = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } });
   return p.granted ? 'granted' : 'denied';

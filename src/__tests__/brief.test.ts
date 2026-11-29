@@ -147,3 +147,47 @@ describe('dueNotifications', () => {
     ).toEqual([]);
   });
 });
+
+describe('web app "starting soon" reminders (server)', () => {
+  const { dueBlockStarts } = jest.requireActual('../../supabase/functions/_shared/brief-core.ts');
+  const TZ = 'Asia/Ho_Chi_Minh';
+  const tasks = [
+    { id: 't1', title: 'Ôn Mạng', status: 'todo' },
+    { id: 't2', title: 'Đã xong', status: 'done' },
+  ];
+  const block = (id: string, task: string, start: string, status = 'accepted') => ({
+    id,
+    task_id: task,
+    start_at: start,
+    end_at: new Date(Date.parse(start) + 90 * 60_000).toISOString(),
+    status,
+  });
+  const run = (now: string, blocks: ReturnType<typeof block>[], quiet: { start: string; end: string } | null = null) =>
+    dueBlockStarts({ now: Date.parse(now), tz: TZ, tasks, blocks, startOffsetMinutes: 10, quiet });
+
+  it('fires once in the window before the start, with local time and minutes left', () => {
+    const b = [block('b1', 't1', '2026-11-29T13:00:00Z')]; // 20:00 local
+    expect(run('2026-11-29T12:45:00Z', b)).toEqual([]); // 15 min before: not yet
+    const due = run('2026-11-29T12:52:00Z', b);
+    expect(due).toEqual([
+      {
+        key: 'block:b1:2026-11-29T13:00:00Z',
+        kind: 'block_start',
+        title: 'Sắp bắt đầu: Ôn Mạng',
+        body: '20:00–21:30 · còn 8 phút',
+        url: 'nhip://task/t1',
+      },
+    ]);
+    expect(run('2026-11-29T13:01:00Z', b)).toEqual([]); // already started
+  });
+  it('skips proposed blocks and finished tasks; quiet hours move it but never past the start', () => {
+    expect(
+      run('2026-11-29T12:52:00Z', [block('b2', 't1', '2026-11-29T13:00:00Z', 'proposed'), block('b3', 't2', '2026-11-29T13:00:00Z')]),
+    ).toEqual([]);
+    // Block 06:40 local, reminder 06:30 would be fine; quiet until 06:35 → moved to 06:35
+    const q = { start: '23:00', end: '06:35' };
+    const b = [block('b4', 't1', '2026-11-29T23:40:00Z')];
+    expect(run('2026-11-29T23:31:00Z', b, q)).toEqual([]);
+    expect(run('2026-11-29T23:36:00Z', b, q)).toHaveLength(1);
+  });
+});

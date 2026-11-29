@@ -296,9 +296,13 @@ function NotificationsStep() {
     <>
       <Title title={vi.onboarding.notifications.title} body={vi.onboarding.notifications.body} />
       <Card>
-        {Platform.OS === 'web' || perm === 'unsupported' ? (
+        {perm === 'unsupported' ? (
           <AppText variant="secondary" tone="muted">
             {vi.onboarding.notifications.web}
+          </AppText>
+        ) : perm === 'needs-install' ? (
+          <AppText variant="secondary" tone="muted">
+            {vi.reminders.needsInstall}
           </AppText>
         ) : perm === 'granted' ? (
           <View style={styles.inline}>
@@ -309,7 +313,7 @@ function NotificationsStep() {
           </View>
         ) : perm === 'denied' ? (
           <AppText variant="secondary" tone="warning">
-            {vi.onboarding.notifications.denied}
+            {Platform.OS === 'web' ? vi.reminders.deniedWeb : vi.onboarding.notifications.denied}
           </AppText>
         ) : (
           <Button

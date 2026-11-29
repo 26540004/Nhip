@@ -6,7 +6,7 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useUpdateTask } from '../lib/api/mutations';
 import { useBlocks, useSettings, useTasks } from '../lib/api/queries';
 import { isDemo } from '../lib/api/supabase';
@@ -26,6 +26,7 @@ import {
 } from '../lib/notifications/localAdapter';
 import { desiredDigests, DIGEST_BUDGET, FREE_SIGNING_DAYS } from '../lib/notifications/digest';
 import { IOS_PENDING_LIMIT } from '../lib/notifications/local';
+import { refreshWebPush } from '../lib/notifications/webPush';
 import { rulesFromSettings } from '../lib/settings/rules';
 
 export function useNotifications(): void {
@@ -58,6 +59,11 @@ export function useNotifications(): void {
       ];
     });
   }, [blocks, tasks]);
+
+  // Web app: keep this browser's push subscription saved on the server (reminders come from there).
+  useEffect(() => {
+    if (Platform.OS === 'web' && !isDemo) void refreshWebPush().catch(() => undefined);
+  }, []);
 
   // Setup + push token once.
   useEffect(() => {

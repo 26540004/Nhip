@@ -3,13 +3,23 @@
  *   - morning brief at the user's time        → opens /brief
  *   - evening review at the user's time       → opens /review
  *   - deadline reminders at each offset       → opens the task
+ *   - web app only: "starting soon" before each accepted block (the iPhone app schedules these locally)
+ * Delivered through Expo Push (iPhone app) and Web Push (installed web app, VAPID secrets).
  * Quiet hours postpone a notification to their end. Every notification is first recorded in
  * notification_log (unique per user + key) and only sent if that insert succeeded, so a
  * retried or overlapping run can never send a duplicate.
  */
-import { type BriefBlock, type BriefTask, dueNotifications, type ReminderSettings } from '../_shared/brief-core.ts';
+import {
+  type BriefBlock,
+  type BriefTask,
+  dueBlockStarts,
+  type DueNotification,
+  dueNotifications,
+  type ReminderSettings,
+} from '../_shared/brief-core.ts';
 import { env, isServiceCall, serviceClient } from '../_shared/context.ts';
 import { sendExpoPush, type PushMessage } from '../_shared/expo-push.ts';
+import { sendWebPush, type Subscription } from '../_shared/web-push.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import type { Weekday } from '../_shared/planning/tz.ts';
 
@@ -22,8 +32,23 @@ Deno.serve(async (req) => {
   const db = serviceClient();
   const now = Date.now();
   const { data: tokens } = await db.from('push_tokens').select('user_id, expo_push_token');
+  const { data: subs } = await db.from('web_push_subscriptions').select('id, user_id, endpoint, p256dh, auth');
   const byUser = new Map<string, string[]>();
   for (const t of tokens ?? []) byUser.set(t.user_id, [...(byUser.get(t.user_id) ?? []), t.expo_push_token]);
+  const webByUser = new Map<string, (Subscription & { id: string })[]>();
+  for (const w of subs ?? []) {
+    webByUser.set(w.user_id, [...(webByUser.get(w.user_id) ?? []), w]);
+    if (!byUser.has(w.user_id)) byUser.set(w.user_id, []);
+  }
+  const vapid = {
+    publicKey: env('VAPID_PUBLIC_KEY') ?? '',
+    privateKey: env('VAPID_PRIVATE_KEY') ?? '',
+    subject: env('VAPID_SUBJECT') ?? '',
+  };
+  const webReady = Boolean(vapid.publicKey && vapid.privateKey && /^(https:|mailto:)/.test(vapid.subject));
+  // Local end-to-end tests only (a fake push service); unset in production.
+  const extraOrigins = (env('WEB_PUSH_TEST_ORIGIN') ?? '').split(',').filter(Boolean);
+  const goneWeb: string[] = [];
 
   let total = 0;
   const invalidAll: string[] = [];
@@ -33,7 +58,7 @@ Deno.serve(async (req) => {
       db
         .from('reminder_settings')
         .select(
-          'morning_brief_time, evening_review_time, morning_brief_enabled, evening_review_enabled, deadline_offsets_minutes, quiet_start, quiet_end',
+          'morning_brief_time, evening_review_time, morning_brief_enabled, evening_review_enabled, deadline_offsets_minutes, start_offset_minutes, quiet_start, quiet_end',
         )
         .eq('user_id', userId)
         .maybeSingle(),
@@ -53,35 +78,64 @@ Deno.serve(async (req) => {
     ]);
     if (!settings.data) continue;
 
-    const due = dueNotifications({
+    const tz = profile.data?.timezone ?? 'Asia/Ho_Chi_Minh';
+    const web = webReady ? (webByUser.get(userId) ?? []) : [];
+    const r = settings.data as ReminderSettings & { start_offset_minutes?: number };
+    const due: DueNotification[] = dueNotifications({
       now,
-      tz: profile.data?.timezone ?? 'Asia/Ho_Chi_Minh',
+      tz,
       tasks: (tasks.data ?? []) as BriefTask[],
       blocks: (blocks.data ?? []) as BriefBlock[],
       capacity: (capacity.data ?? []).map((c) => ({ space: c.space, weekday: c.weekday as Weekday, maxFocusMinutes: c.max_focus_minutes })),
-      settings: settings.data as ReminderSettings,
+      settings: r,
     });
-    if (due.length === 0) continue;
+    // Web app only: it has no local notifications.
+    const webOnly = web.length
+      ? dueBlockStarts({
+          now,
+          tz,
+          tasks: (tasks.data ?? []) as BriefTask[],
+          blocks: (blocks.data ?? []) as BriefBlock[],
+          startOffsetMinutes: r.start_offset_minutes ?? 10,
+          quiet: r.quiet_start && r.quiet_end ? { start: r.quiet_start.slice(0, 5), end: r.quiet_end.slice(0, 5) } : null,
+        })
+      : [];
+    const all = [...due, ...webOnly];
+    if (all.length === 0) continue;
 
     // Claim each notification first (unique key) — only send the ones we claimed.
     const { data: claimed } = await db
       .from('notification_log')
       .upsert(
-        due.map((n) => ({ user_id: userId, dedupe_key: n.key, kind: n.kind, payload_json: { url: n.url } })),
+        all.map((n) => ({ user_id: userId, dedupe_key: n.key, kind: n.kind, payload_json: { url: n.url } })),
         { onConflict: 'user_id,dedupe_key', ignoreDuplicates: true },
       )
       .select('dedupe_key');
     const claimedKeys = new Set((claimed ?? []).map((c) => c.dedupe_key));
-    const messages: PushMessage[] = due
-      .filter((n) => claimedKeys.has(n.key))
+    const mine = all.filter((n) => claimedKeys.has(n.key));
+    const messages: PushMessage[] = mine
+      .filter((n) => n.kind !== 'block_start')
       .flatMap((n) =>
         userTokens.map((to) => ({ to, title: n.title, body: n.body, data: { url: n.url, kind: n.kind }, sound: 'default' as const })),
       );
-    if (!messages.length) continue;
+    if (!messages.length && !(web.length && mine.length)) continue;
     try {
-      const res = await sendExpoPush(messages, { accessToken: env('EXPO_ACCESS_TOKEN') });
-      total += res.sent;
-      invalidAll.push(...res.invalidTokens);
+      if (messages.length) {
+        const res = await sendExpoPush(messages, { accessToken: env('EXPO_ACCESS_TOKEN') });
+        total += res.sent;
+        invalidAll.push(...res.invalidTokens);
+      }
+      for (const n of mine) {
+        for (const w of web) {
+          // One device failing must not re-send to the others on the next run.
+          const res = await sendWebPush(w, { title: n.title, body: n.body, url: n.url, tag: n.key }, vapid, { extraOrigins }).catch(
+            () => null,
+          );
+          if (res?.ok) total++;
+          else if (res?.gone) goneWeb.push(w.id);
+          else log(FN, { event: 'web_push_failed', status: res?.status ?? 0 });
+        }
+      }
     } catch (e) {
       // Release the claims so the next run retries.
       await db
@@ -93,6 +147,11 @@ Deno.serve(async (req) => {
     }
   }
   if (invalidAll.length) await db.from('push_tokens').delete().in('expo_push_token', invalidAll);
-  log(FN, { event: 'done', users: byUser.size, sent: total, pruned: invalidAll.length });
-  return json({ users: byUser.size, sent: total, pruned: invalidAll.length });
+  if (goneWeb.length)
+    await db
+      .from('web_push_subscriptions')
+      .delete()
+      .in('id', [...new Set(goneWeb)]);
+  log(FN, { event: 'done', users: byUser.size, sent: total, pruned: invalidAll.length + goneWeb.length });
+  return json({ users: byUser.size, sent: total, pruned: invalidAll.length + goneWeb.length });
 });

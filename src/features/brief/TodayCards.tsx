@@ -49,22 +49,24 @@ export function NotificationPromptCard() {
   useEffect(() => {
     if (!isDemo) void getPermission().then(setPerm);
   }, []);
-  if (dismissed || perm !== 'undetermined') return null;
+  if (dismissed || (perm !== 'undetermined' && perm !== 'needs-install')) return null;
   return (
     <Card>
       <AppText variant="listTitle">{vi.reminders.enableTitle}</AppText>
-      <AppText variant="secondary">{vi.reminders.enableBody}</AppText>
+      <AppText variant="secondary">{perm === 'needs-install' ? vi.reminders.needsInstall : vi.reminders.enableBody}</AppText>
       <View style={styles.row}>
-        <Button
-          label={vi.reminders.enable}
-          onPress={() =>
-            void requestPermission().then((p) => {
-              setPerm(p);
-              if (p === 'granted') void registerPushToken();
-            })
-          }
-          style={styles.flex}
-        />
+        {perm === 'needs-install' ? null : (
+          <Button
+            label={vi.reminders.enable}
+            onPress={() =>
+              void requestPermission().then((p) => {
+                setPerm(p);
+                if (p === 'granted') void registerPushToken();
+              })
+            }
+            style={styles.flex}
+          />
+        )}
         <Button label={vi.reminders.later} variant="ghost" onPress={dismiss} />
       </View>
     </Card>

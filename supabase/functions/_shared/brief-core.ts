@@ -4,7 +4,7 @@
  * /review screens (what to show), so both always agree. Numbers are computed by code.
  */
 import { capacityFor, type CapacitySetting, usageByDay } from './planning/capacity.ts';
-import { formatDurationCompact, formatDurationLong } from './planning/format.ts';
+import { formatDurationCompact, formatDurationLong, formatTimeRange } from './planning/format.ts';
 import { rankTasks } from './planning/priority.ts';
 import type { QuietHours } from './planning/slots.ts';
 import { addDaysToKey, dateKeyOf, hhmmToMinutes, type Instant, localToInstant, MINUTE, weekdayOfKey } from './planning/tz.ts';
@@ -179,7 +179,7 @@ export interface ReminderSettings {
 export interface DueNotification {
   /** Dedupe key stored in notification_log (unique per user). */
   key: string;
-  kind: 'morning_brief' | 'evening_review' | 'deadline';
+  kind: 'morning_brief' | 'evening_review' | 'deadline' | 'block_start';
   title: string;
   body: string;
   url: string;
@@ -253,6 +253,43 @@ export function dueNotifications(input: BriefInput & { settings: ReminderSetting
         url: `nhip://task/${t.id}`,
       });
     }
+  }
+  return out;
+}
+
+/**
+ * "Sắp bắt đầu" reminders for the web app (it can't schedule local notifications; the iPhone
+ * app does these itself). Same window/quiet-hours rules as dueNotifications; never after the
+ * block has started.
+ */
+export function dueBlockStarts(input: {
+  now: Instant;
+  tz: string;
+  tasks: readonly Pick<BriefTask, 'id' | 'title' | 'status'>[];
+  blocks: readonly BriefBlock[];
+  startOffsetMinutes: number;
+  quiet: QuietHours | null;
+  lookbackMinutes?: number;
+}): DueNotification[] {
+  const { now, tz } = input;
+  const lookback = (input.lookbackMinutes ?? 15) * MINUTE;
+  const byId = new Map(input.tasks.map((t) => [t.id, t]));
+  const out: DueNotification[] = [];
+  for (const b of input.blocks) {
+    if (b.status !== 'accepted' && b.status !== 'synced') continue;
+    const task = byId.get(b.task_id);
+    if (!task || task.status === 'done' || task.status === 'dropped') continue;
+    const start = Date.parse(b.start_at);
+    const at = Math.min(outOfQuiet(start - input.startOffsetMinutes * MINUTE, input.quiet, tz), start);
+    if (!(at <= now && at > now - lookback && now < start)) continue;
+    const mins = Math.max(0, Math.round((start - now) / MINUTE));
+    out.push({
+      key: `block:${b.id}:${b.start_at}`,
+      kind: 'block_start',
+      title: `Sắp bắt đầu: ${task.title}`,
+      body: `${formatTimeRange(start, Date.parse(b.end_at), tz)} · còn ${mins} phút`,
+      url: `nhip://task/${task.id}`,
+    });
   }
   return out;
 }

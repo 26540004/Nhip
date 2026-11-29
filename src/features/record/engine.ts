@@ -33,6 +33,7 @@ import {
   segmentPath,
 } from '../../lib/media/recording';
 import { type RecOwner, type RecSegment, useRecorderStore } from './store';
+import { allowScreenOff, keepScreenOn } from '../../lib/media/wakeLock';
 
 function webMime(): { ext: 'm4a' | 'webm'; mime: string } {
   const MR = (globalThis as { MediaRecorder?: { isTypeSupported?: (t: string) => boolean } }).MediaRecorder;
@@ -124,6 +125,7 @@ export class RecorderEngine {
 
       await this.recorder.prepareToRecordAsync();
       this.recorder.record();
+      void keepScreenOn();
       this.liveId = attachmentId;
       this.detector.reset();
 
@@ -252,6 +254,7 @@ export class RecorderEngine {
     const s = this.store.session;
     if (!s || s.status !== 'recording') return;
     this.recorder.pause();
+    void allowScreenOff();
     this.store.patchSession({ status: 'paused' });
   }
 
@@ -260,6 +263,7 @@ export class RecorderEngine {
     if (!s) return;
     if (s.status === 'paused') {
       this.recorder.record();
+      void keepScreenOn();
       this.detector.reset();
       this.store.patchSession({ status: 'recording' });
     } else if (s.status === 'interrupted') {
@@ -290,6 +294,7 @@ export class RecorderEngine {
 
   async stop(): Promise<void> {
     if (!this.store.session) return;
+    void allowScreenOff();
     this.store.set({ busy: true });
     try {
       const dur = this.store.segSec;
@@ -307,6 +312,7 @@ export class RecorderEngine {
 
   /** Write the final metadata (or delete an empty recording) and end the session. */
   private async finish(recovered: boolean): Promise<void> {
+    void allowScreenOff();
     const s = this.store.session;
     if (!s) return;
     const total = Math.round(s.segments.reduce((sum, x) => sum + x.durationSec, 0));
