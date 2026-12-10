@@ -4,6 +4,8 @@
 [build]
   command = "npx expo export --platform web"
   publish = "dist"
+  # Free plan: each production deploy costs credits — skip commits that don't touch the web app.
+  ignore = "sh scripts/netlify-ignore.sh"
 
 [build.environment]
   NODE_VERSION = "22"
@@ -13,6 +15,18 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# File names under these folders contain a content hash: browsers may keep them forever, so
+# opening Nhịp again downloads almost nothing (bandwidth also costs Netlify credits).
+[[headers]]
+  for = "/_expo/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 
 # The service worker must never be cached, or reminders/updates could run old code.
 [[headers]]
