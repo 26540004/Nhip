@@ -269,6 +269,8 @@ export const vi = {
     start_failed: 'Không bắt đầu ghi âm được. Thử lại nhé.',
     auth_failed: 'Đăng nhập không thành công. Thử lại nhé.',
     auth_cancelled: 'Đã hủy đăng nhập.',
+    auth_signup_disabled: 'Nhịp đang khoá đăng ký tài khoản mới, nên tài khoản này chưa vào được.',
+    auth_server: 'Máy chủ đăng nhập đang gặp sự cố. Thử lại sau ít phút nhé.',
     bad_request: 'Dữ liệu không hợp lệ.',
     internal: 'Có lỗi xảy ra. Thử lại nhé.',
   } as Record<string, string>,
