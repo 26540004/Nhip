@@ -32,9 +32,14 @@ create schema vault; create table vault.secrets (id uuid primary key default gen
 create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
 create function vault.create_secret(s text, n text default null, d text default null) returns uuid language sql as $$ insert into vault.secrets(name, secret, description) values (n, s, d) returning id $$;
 create function vault.update_secret(i uuid, s text) returns void language sql as $$ update vault.secrets set secret = s where id = i $$;
-create schema cron; create function cron.schedule(a text, b text, c text) returns bigint language sql as $$ select 1::bigint $$;
-create schema extensions; create schema net;
-create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language sql as $$ select 1::bigint $$;
+create schema cron; create table cron.job (jobname text primary key, schedule text, command text);
+create function cron.schedule(a text, b text, c text) returns bigint language sql as $$
+  insert into cron.job values (a, b, c) on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command;
+  select 1::bigint $$;
+create schema extensions; create schema net; create table net.calls (url text, body jsonb);
+create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language sql as $$
+  insert into net.calls values (url, body); select 1::bigint $$;
+create role supabase_auth_admin nologin; grant usage on schema auth to supabase_auth_admin; grant insert on auth.users to supabase_auth_admin;
 grant usage on schema public to authenticated, anon, service_role;
 alter default privileges in schema public grant all on tables to authenticated, anon, service_role;
 alter default privileges in schema public grant all on sequences to authenticated, service_role;
@@ -154,6 +159,33 @@ if (!process.exitCode) {
   await c.query('begin'); await c.query('set local role anon');
   check(await fails('select public.storage_usage()'), 'anon cannot read storage usage');
   await c.query('rollback');
+
+  // Expired audio is purged even when nothing waits for transcription (migration 010):
+  // the transcribe job must fire for an expired recording and stay quiet otherwise.
+  await q(`select vault.create_secret('https://example.test', 'project_url'), vault.create_secret('test-key', 'service_role_key')`);
+  const [{ command }] = await q(`select command from cron.job where jobname = 'nhip-transcribe'`);
+  const fires = async () => {
+    await q('delete from net.calls');
+    await q(command);
+    return (await q(`select count(*)::int n from net.calls where url = 'https://example.test/functions/v1/transcribe-audio'`))[0].n === 1;
+  };
+  check(!(await fires()), 'transcribe job stays quiet when there is no work');
+  await q(`update attachments set transcript_status = 'done', audio_expires_at = now() - interval '1 minute' where id = $1`, [audio.id]);
+  check(await fires(), 'transcribe job fires when a recording passed its 14 days (purge)');
+  await q(`update attachments set audio_deleted_at = now() where id = $1`, [audio.id]);
+  check(!(await fires()), 'transcribe job stays quiet once the audio is purged');
+
+  // Trigger functions are not callable by app roles (migration 011), yet triggers still fire.
+  const exposed = await q(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.prosecdef and p.prorettype = 'trigger'::regtype
+       and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`);
+  check(exposed.length === 0, `no SECURITY DEFINER trigger function executable by anon/authenticated (${exposed.map((r) => r.proname).join(', ')})`);
+  const C = '33333333-3333-3333-3333-333333333333';
+  await c.query('begin'); await c.query('set local role supabase_auth_admin');
+  await c.query(`insert into auth.users(id, raw_user_meta_data) values ($1, '{}')`, [C]);
+  await c.query('commit');
+  check((await q('select count(*)::int n from reminder_settings where user_id = $1', [C]))[0].n === 1, 'signup trigger still runs for the auth role');
+  check((await q(`select proconfig from pg_proc where oid = 'public.set_updated_at()'::regprocedure`))[0].proconfig?.includes('search_path=""'), 'set_updated_at has a fixed search_path');
 }
 
 } catch (e) { console.log('FAIL exception', e.message); process.exitCode = 1; }
