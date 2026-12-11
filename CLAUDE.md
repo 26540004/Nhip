@@ -23,7 +23,10 @@ Read `AGENTS.md` (Expo rules) and the README section "Cấu trúc" first. Keep t
 - **AI proposes, code validates:** AI output (Gemini) goes through zod schemas and the pure
   validators in `supabase/functions/_shared/*-core.ts`. Never trust AI output directly.
 - **Database:** migrations are additive (new file in `supabase/migrations/`, never edit an old
-  one). Every table has RLS limited to the owner. Batch inserts with rows of different keys need
+  one). Every table has RLS limited to the owner. New Supabase projects give the API roles no table
+  rights by default; migration 012 restores the classic default for `authenticated` and
+  `service_role` (anon gets nothing), so a server-only table still needs
+  `revoke all … from anon, authenticated`. Batch inserts with rows of different keys need
   `insert(rows, { defaultToNull: false })`.
 - **UI text is Vietnamese** and lives in `src/i18n/vi.ts`. Controls need accessibility labels;
   layouts must work from 320 px wide to desktop.

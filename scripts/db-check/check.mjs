@@ -41,8 +41,8 @@ create function net.http_post(url text, headers jsonb, body jsonb, timeout_milli
   insert into net.calls values (url, body); select 1::bigint $$;
 create role supabase_auth_admin nologin; grant usage on schema auth to supabase_auth_admin; grant insert on auth.users to supabase_auth_admin;
 grant usage on schema public to authenticated, anon, service_role;
-alter default privileges in schema public grant all on tables to authenticated, anon, service_role;
-alter default privileges in schema public grant all on sequences to authenticated, service_role;
+-- Same as a new hosted project: the API roles get no read/write rights on new tables by default.
+alter default privileges in schema public grant truncate, references, trigger on tables to authenticated, anon, service_role;
 `;
 await c.query(stubs);
 
@@ -186,6 +186,20 @@ if (!process.exitCode) {
   await c.query('commit');
   check((await q('select count(*)::int n from reminder_settings where user_id = $1', [C]))[0].n === 1, 'signup trigger still runs for the auth role');
   check((await q(`select proconfig from pg_proc where oid = 'public.set_updated_at()'::regprocedure`))[0].proconfig?.includes('search_path=""'), 'set_updated_at has a fixed search_path');
+
+  // Table rights on a new hosted project (migration 012): the server can read and write every
+  // table, anon reads nothing, the Vault id stays hidden, and later tables get the same default.
+  const [rights] = await q(`select
+      string_agg(c.relname, ',') filter (where has_table_privilege('anon', c.oid, 'select')) as anon_select,
+      string_agg(c.relname, ',') filter (where not has_table_privilege('service_role', c.oid, 'select,insert,update,delete')) as service_missing
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'`);
+  check(!rights.anon_select, `anon cannot select any table (${rights.anon_select ?? ''})`);
+  check(!rights.service_missing, `service role can read and write every table (${rights.service_missing ?? ''})`);
+  check(!(await q(`select has_column_privilege('authenticated', 'public.google_connections', 'refresh_token_secret_id', 'select') v`))[0].v, 'authenticated cannot read the Vault secret id');
+  await q('create table public.zz_future (id int primary key)');
+  const [future] = await q(`select has_table_privilege('authenticated', 'public.zz_future', 'select,insert,update,delete') auth, has_table_privilege('anon', 'public.zz_future', 'select') anon`);
+  check(future.auth && !future.anon, 'tables added later: rights for authenticated, none for anon');
+  await q('drop table public.zz_future');
 }
 
 } catch (e) { console.log('FAIL exception', e.message); process.exitCode = 1; }
