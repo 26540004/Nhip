@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../src/components/AppText';
 import { Button } from '../src/components/Button';
 import { errorMessage } from '../src/components/QueryState';
+import { clearAuthErrorFromAddress, dismissAuthError, useSessionStore } from '../src/features/auth/session';
 import { isAppleSignInAvailable, signInWithApple, signInWithGoogle } from '../src/features/auth/signIn';
 import { vi } from '../src/i18n/vi';
 import { ApiError } from '../src/lib/api/supabase';
@@ -17,14 +18,19 @@ export default function SignIn() {
   const [apple, setApple] = useState(false);
   const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Coming back from a failed Google/Apple sign-in on the web: say why instead of nothing.
+  const redirectError = useSessionStore((s) => s.authError);
+  const shownError = error ?? (redirectError ? errorMessage(new ApiError(redirectError)) : null);
 
   useEffect(() => {
     void isAppleSignInAvailable().then(setApple);
+    clearAuthErrorFromAddress();
   }, []);
 
   const run = (which: 'apple' | 'google', fn: () => Promise<void>) => async () => {
     setBusy(which);
     setError(null);
+    dismissAuthError();
     try {
       await fn();
     } catch (e) {
@@ -66,9 +72,9 @@ export default function SignIn() {
           icon={<Ionicons name="logo-google" size={16} color={colors.textHeading} />}
           onPress={run('google', signInWithGoogle)}
         />
-        {error && (
+        {shownError && (
           <AppText variant="secondary" tone="danger" style={styles.center} accessibilityRole="alert">
-            {error}
+            {shownError}
           </AppText>
         )}
       </View>
