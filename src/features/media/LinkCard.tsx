@@ -66,7 +66,7 @@ export function LinkCard({ attachment, onLongPress }: { attachment: Attachment; 
         <Image source={{ uri: meta.image }} style={styles.image} resizeMode="cover" onError={() => setImgOk(false)} />
       ) : (
         <View style={[styles.image, styles.iconBox, { backgroundColor: colors.primarySoft }]}>
-          <Ionicons name="link" size={22} color={colors.primary} />
+          <Ionicons name="link" size={22} color={colors.primaryText} />
         </View>
       )}
       <View style={styles.text}>

@@ -28,6 +28,7 @@ import { addDaysToKey, dateKeyOf, hhmmOf, localToInstant } from '../../lib/time/
 import { spacing } from '../../theme/tokens';
 import { useStartPlan } from '../plan/useStartPlan';
 import { useBriefInput } from './useBriefData';
+import { onTaskToggled } from '../mascot/events';
 
 type Outcome = 'done' | 'tomorrow' | 'replan' | 'dropped';
 
@@ -49,7 +50,10 @@ export function ReviewScreen() {
   const act = async (taskId: string, blockIds: string[], outcome: Outcome) => {
     try {
       const task = input.tasks.find((t) => t.id === taskId);
-      if (outcome === 'done') update.mutate({ id: taskId, patch: completionPatch(true) });
+      if (outcome === 'done') {
+        update.mutate({ id: taskId, patch: completionPatch(true) });
+        onTaskToggled(true);
+      }
       if (outcome === 'tomorrow' || outcome === 'replan' || outcome === 'dropped') {
         for (const b of blockIds) await dropBlock(b);
       }

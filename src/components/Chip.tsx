@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
@@ -12,6 +12,8 @@ export type ChipTone = 'neutral' | 'study' | 'work' | 'primary' | 'warning' | 'd
 export function Chip({
   label,
   icon,
+  leading,
+  tint,
   tone = 'neutral',
   selected,
   highlight,
@@ -20,6 +22,10 @@ export function Chip({
 }: {
   label: string;
   icon?: IconName;
+  /** Custom element before the label (e.g. a priority mark). */
+  leading?: ReactNode;
+  /** Custom colours (e.g. a priority's tint). */
+  tint?: { fg: string; bg: string };
   tone?: ChipTone;
   selected?: boolean;
   highlight?: boolean;
@@ -29,25 +35,26 @@ export function Chip({
   const { colors } = useTheme();
   const map: Record<ChipTone, { fg: string; bg: string }> = {
     neutral: { fg: colors.textBody, bg: colors.surface2 },
-    study: { fg: colors.study, bg: colors.studySoft },
-    work: { fg: colors.work, bg: colors.workSoft },
-    primary: { fg: colors.primary, bg: colors.primarySoft },
-    warning: { fg: colors.warning, bg: 'rgba(245,196,81,0.14)' },
-    danger: { fg: colors.danger, bg: 'rgba(255,107,107,0.14)' },
+    study: { fg: colors.studyText, bg: colors.studySoft },
+    work: { fg: colors.workText, bg: colors.workSoft },
+    primary: { fg: colors.onPrimarySoft, bg: colors.primarySoft },
+    warning: { fg: colors.warning, bg: colors.warningSoft },
+    danger: { fg: colors.danger, bg: colors.dangerSoft },
   };
-  const c = map[tone];
+  const c = tint ?? map[tone];
   const body = (
     <View
       style={[
         styles.chip,
         {
           backgroundColor: selected ? colors.primarySoft : c.bg,
-          borderColor: highlight ? colors.warning : selected ? colors.primary : 'transparent',
+          borderColor: highlight ? colors.warning : selected ? colors.primaryText : 'transparent',
         },
       ]}
     >
-      {icon && <Ionicons name={icon} size={14} color={selected ? colors.primary : c.fg} />}
-      <AppText variant="secondary" numeric style={{ color: selected ? colors.primary : c.fg }} numberOfLines={1}>
+      {leading}
+      {icon && <Ionicons name={icon} size={14} color={selected ? colors.onPrimarySoft : c.fg} />}
+      <AppText variant="secondary" numeric style={{ color: selected ? colors.onPrimarySoft : c.fg }} numberOfLines={1}>
         {label}
       </AppText>
     </View>

@@ -38,7 +38,7 @@ export function EditorToolbar(p: ToolbarProps) {
       ]}
     >
       {content.icon ? (
-        <Ionicons name={content.icon} size={20} color={active || ai ? colors.primary : colors.textHeading} />
+        <Ionicons name={content.icon} size={20} color={active || ai ? colors.primaryText : colors.textHeading} />
       ) : (
         <AppText
           variant="secondary"

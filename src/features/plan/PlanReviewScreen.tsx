@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -40,7 +40,7 @@ interface Draft {
 
 export function PlanReviewScreen({ proposalId }: { proposalId: string }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const qc = useQueryClient();
   const q = useProposal(proposalId);
   const { connected, syncNow } = useSync();
@@ -258,7 +258,7 @@ export function PlanReviewScreen({ proposalId }: { proposalId: string }) {
                           styles.card,
                           {
                             backgroundColor: d.choice === 'accepted' ? colors.primarySoft : colors.surface,
-                            borderColor: d.choice === 'accepted' ? colors.primary : colors.border,
+                            borderColor: d.choice === 'accepted' ? colors.primaryText : colors.border,
                             opacity: d.choice === 'rejected' ? 0.5 : 1,
                           },
                         ]}
@@ -391,8 +391,8 @@ function ActionChip({
         { backgroundColor: selected ? colors.primarySoft : colors.surface2, borderColor: selected ? colors.primary : 'transparent' },
       ]}
     >
-      <Ionicons name={icon} size={16} color={selected ? colors.primary : colors.textBody} />
-      <AppText variant="secondary" style={{ color: selected ? colors.primary : colors.textBody }}>
+      <Ionicons name={icon} size={16} color={selected ? colors.primaryText : colors.textBody} />
+      <AppText variant="secondary" style={{ color: selected ? colors.primaryText : colors.textBody }}>
         {label}
       </AppText>
     </Pressable>

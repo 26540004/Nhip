@@ -1,11 +1,168 @@
 // Nhịp service worker.
+//  - Opens the app without a connection: the last app shell (index.html) and the files it
+//    uses are kept in a cache. Your notes and tasks come from the app's own offline store and
+//    its queue of changes waiting to be sent.
 //  - Makes the web app installable ("Cài đặt Nhịp" / Add to Home Screen).
 //  - Shows reminders sent by the server (Web Push) and opens the right screen on tap.
-// It caches nothing: the app's own offline queue handles offline use, and a cache here
-// could keep an old version alive after an update.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch', () => {});
+//
+// Update safety: pages are always fetched from the network first (an update is picked up as
+// soon as you are online); the cache is only used when the network fails. Hashed files
+// (/_expo/static, /assets) never change content, so they are served from the cache.
+const SHELL_CACHE = 'nhip-shell-v1';
+const ASSET_CACHE = 'nhip-assets-v1';
+const KEEP = [SHELL_CACHE, ASSET_CACHE];
+const SHELL_URL = '/index.html';
+const NETWORK_TIMEOUT_MS = 4000;
+const MAX_ASSETS = 160;
+
+function isHashedAsset(url) {
+  return url.pathname.startsWith('/_expo/static/') || url.pathname.startsWith('/assets/');
+}
+
+/** Same-origin files referenced by the app shell: the JS bundle(s), CSS, favicon, manifest. */
+function shellFiles(html) {
+  const out = new Set();
+  const re = /(?:src|href)="(\/[^"#?]+)"/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const p = m[1];
+    if (p.startsWith('/_expo/static/') || p.startsWith('/assets/') || /\.(?:ico|png|webmanifest|json|css)$/.test(p)) out.add(p);
+  }
+  return [...out];
+}
+
+async function trimAssets() {
+  const cache = await caches.open(ASSET_CACHE);
+  const keys = await cache.keys();
+  // Oldest first (insertion order): drop what older versions of the app left behind.
+  for (let i = 0; i < keys.length - MAX_ASSETS; i++) await cache.delete(keys[i]);
+}
+
+/** Saves a fresh app shell and pre-fetches the files it needs, so the next start works offline. */
+async function saveShell(response) {
+  const html = await response.clone().text();
+  const shell = await caches.open(SHELL_CACHE);
+  await shell.put(SHELL_URL, response.clone());
+  const assets = await caches.open(ASSET_CACHE);
+  await Promise.all(
+    shellFiles(html).map(async (p) => {
+      if (await assets.match(p)) return;
+      try {
+        const r = await fetch(p, { credentials: 'same-origin' });
+        if (r.ok) await assets.put(p, r);
+      } catch (_) {
+        /* offline: try again next time */
+      }
+    }),
+  );
+  await trimAssets();
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const r = await fetch(SHELL_URL, { cache: 'reload', credentials: 'same-origin' });
+        if (r.ok) await saveShell(r);
+      } catch (_) {
+        /* installed while offline: the shell is saved on the next online visit */
+      }
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(names.filter((n) => n.startsWith('nhip-') && !KEEP.includes(n)).map((n) => caches.delete(n)));
+      await self.clients.claim();
+    })(),
+  ),
+);
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
+async function handleNavigation(event) {
+  const network = fetch(event.request);
+  // Keep the cached shell fresh even when the cache answered first.
+  event.waitUntil(
+    network.then((r) => (r && r.ok && r.type === 'basic' && !r.redirected ? saveShell(r.clone()) : undefined)).catch(() => undefined),
+  );
+  try {
+    const r = await withTimeout(network, NETWORK_TIMEOUT_MS);
+    if (r.ok || !(await caches.match(SHELL_URL))) return r;
+  } catch (_) {
+    /* offline or too slow: fall back to the saved shell */
+  }
+  const cached = await caches.match(SHELL_URL);
+  return cached || network;
+}
+
+async function handleAsset(event) {
+  const cached = await caches.match(event.request);
+  if (cached) return cached;
+  const r = await fetch(event.request);
+  if (r.ok && r.type === 'basic') {
+    const copy = r.clone();
+    event.waitUntil(caches.open(ASSET_CACHE).then((c) => c.put(event.request, copy)));
+  }
+  return r;
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // Supabase, Google and everything else on other origins goes straight to the network.
+  if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(handleNavigation(event));
+    return;
+  }
+  if (isHashedAsset(url)) {
+    event.respondWith(handleAsset(event));
+    return;
+  }
+  // Icons, manifest…: network first, the copy saved with the shell when offline.
+  event.respondWith(fetch(req).catch(async () => (await caches.match(req)) || Response.error()));
+});
+
+// The page lists the files it loaded before this worker took control (first visit).
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type !== 'warm' || !Array.isArray(data.paths)) return;
+  event.waitUntil(
+    (async () => {
+      const assets = await caches.open(ASSET_CACHE);
+      for (const p of data.paths.slice(0, 80)) {
+        if (typeof p !== 'string' || !p.startsWith('/') || !isHashedAsset(new URL(p, self.location.origin))) continue;
+        if (await assets.match(p)) continue;
+        try {
+          const r = await fetch(p, { credentials: 'same-origin' });
+          if (r.ok) await assets.put(p, r);
+        } catch (_) {
+          /* ignore */
+        }
+      }
+    })(),
+  );
+});
 
 /** nhip://task/<id> → /task/<id> (same allow-list as the app's routeFromUrl). */
 function pathFrom(url) {

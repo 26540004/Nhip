@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../hooks/useInsets';
 import { useResponsive } from '../hooks/useResponsive';
 import { vi } from '../i18n/vi';
 import { useUiStore } from '../stores/ui';
@@ -25,8 +25,8 @@ const TABS: Record<string, { label: string; icon: IconName; iconActive: IconName
  * Desktop (≥ 1024): left sidebar with the same sections + Cài đặt.
  */
 export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors, effects, fonts } = useTheme();
+  const insets = useInsets();
   const { mode } = useResponsive();
   const openQuickAdd = useUiStore((s) => s.setQuickAddOpen);
 
@@ -47,17 +47,17 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
       <View
         style={[styles.sidebar, { backgroundColor: colors.surface, borderRightColor: colors.border, paddingTop: insets.top + spacing.xl }]}
       >
-        <AppText variant="section" style={styles.brand}>
+        <AppText variant="screenTitle" style={styles.brand}>
           {vi.appName}
         </AppText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${vi.tabs.add} (N)`}
           onPress={() => openQuickAdd(true)}
-          style={[styles.sideAdd, { backgroundColor: colors.primary }]}
+          style={({ pressed }) => [styles.sideAdd, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }, effects.primaryButton]}
         >
-          <Ionicons name="add" size={20} color="#0E1116" />
-          <AppText variant="body" style={{ color: '#0E1116', fontFamily: 'Inter_600SemiBold' }}>
+          <Ionicons name="add" size={20} color={colors.onPrimary} />
+          <AppText variant="body" style={{ color: colors.onPrimary, fontFamily: fonts.semibold }}>
             {vi.tabs.add}
           </AppText>
         </Pressable>
@@ -66,9 +66,13 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
             <Ionicons
               name={it.focused ? it.meta.iconActive : it.meta.icon}
               size={20}
-              color={it.focused ? colors.primary : colors.textMuted}
+              color={it.focused ? colors.onPrimarySoft : colors.textMuted}
             />
-            <AppText variant="body" tone={it.focused ? 'heading' : 'muted'}>
+            <AppText
+              variant="body"
+              weight={it.focused ? 'semibold' : undefined}
+              style={{ color: it.focused ? colors.onPrimarySoft : colors.textBody }}
+            >
               {it.meta.label}
             </AppText>
           </SideItem>
@@ -98,9 +102,14 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
       <Ionicons
         name={it.focused ? it.meta.iconActive : it.meta.icon}
         size={22}
-        color={it.focused ? colors.textHeading : colors.textMuted}
+        color={it.focused ? colors.primaryText : colors.textMuted}
       />
-      <AppText variant="meta" tone={it.focused ? 'heading' : 'muted'} maxFontSizeMultiplier={1.3}>
+      <AppText
+        variant="meta"
+        weight={it.focused ? 'semibold' : undefined}
+        style={{ color: it.focused ? colors.primaryText : colors.textMuted }}
+        maxFontSizeMultiplier={1.3}
+      >
         {it.meta.label}
       </AppText>
     </Pressable>
@@ -108,10 +117,7 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
 
   return (
     <View
-      style={[
-        styles.bar,
-        { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, spacing.sm) },
-      ]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 12) }]}
     >
       {left.map(renderTab)}
       <View style={styles.tab}>
@@ -119,9 +125,9 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
           accessibilityRole="button"
           accessibilityLabel={vi.tabs.add}
           onPress={() => openQuickAdd(true)}
-          style={({ pressed }) => [styles.plus, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}
+          style={({ pressed }) => [styles.plus, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }, effects.primaryButton]}
         >
-          <Ionicons name="add" size={28} color="#0E1116" />
+          <Ionicons name="add" size={28} color={colors.onPrimary} />
         </Pressable>
       </View>
       {right.map(renderTab)}
@@ -162,9 +168,9 @@ function SideItem({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, paddingTop: 6, paddingHorizontal: 6 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: touchTarget, gap: 2 },
-  plus: { width: 52, height: 40, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   sidebar: { width: 240, borderRightWidth: 1, paddingHorizontal: spacing.md, paddingBottom: spacing.xl, gap: spacing.xs },
   brand: { paddingHorizontal: spacing.md, marginBottom: spacing.lg },
   sideAdd: {

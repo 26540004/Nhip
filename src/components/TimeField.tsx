@@ -1,19 +1,28 @@
 /**
- * Time field: a pill showing "08:00"; tapping opens a sheet with an hour grid and minute
- * chips (00 / 15 / 30 / 45, plus the current minute if it is something else). Same on iPhone
- * and web, large touch targets, no free-text typing errors.
+ * Time field: a pill showing "08:00"; tapping opens a sheet with the rotary dial (every
+ * minute, tick sounds) and a "Gõ giờ" box for typing it directly ("9:07", "907", "21h30").
+ * Same on iPhone and web.
  */
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { vi } from '../i18n/vi';
+import { formatHHmm, parseTypedTime } from '../lib/time/dial';
+import { playTick, primeAudio } from '../lib/sound';
+import { usePrefsStore } from '../stores/prefs';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing, touchTarget } from '../theme/tokens';
+import { spacing, touchTarget } from '../theme/tokens';
+import { textStyle } from '../theme/typography';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
+import { TimeDial } from './TimeDial';
+import { noOutline } from '../theme/web';
 
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
-const BASE_MINUTES = [0, 15, 30, 45];
+function toMinutes(value: string | null): number {
+  const parsed = value ? parseTypedTime(value.slice(0, 5)) : null;
+  return parsed ?? 8 * 60;
+}
 
 export function TimeField({
   label,
@@ -28,24 +37,39 @@ export function TimeField({
   disabled?: boolean;
   compact?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, fonts, radius } = useTheme();
+  const { width } = useWindowDimensions();
+  const sound = usePrefsStore((s) => s.sound.dialTicks);
+  const setSound = usePrefsStore((s) => s.setSound);
   const [open, setOpen] = useState(false);
+  const [total, setTotal] = useState(() => toMinutes(value));
+  const [typed, setTyped] = useState('');
+  const [typedError, setTypedError] = useState(false);
+  const [focused, setFocused] = useState(false);
   const shown = value ? value.slice(0, 5) : '--:--';
-  const [h, m] = (value ?? '08:00').split(':').map(Number) as [number, number];
-  const [hour, setHour] = useState(h);
-  const [minute, setMinute] = useState(m);
-  const minutes = BASE_MINUTES.includes(minute) ? BASE_MINUTES : [...BASE_MINUTES, minute].sort((a, b) => a - b);
 
   const openSheet = () => {
-    setHour(h);
-    setMinute(m);
+    primeAudio();
+    setTotal(toMinutes(value));
+    setTyped('');
+    setTypedError(false);
     setOpen(true);
   };
   const commit = () => {
     setOpen(false);
-    const next = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    const next = formatHHmm(total);
     if (next !== shown) onChange(next);
   };
+  const onType = (text: string) => {
+    setTyped(text);
+    const p = parseTypedTime(text);
+    setTypedError(text.trim() !== '' && p == null);
+    if (p != null && p !== total) {
+      if (sound) playTick('hour');
+      setTotal(p);
+    }
+  };
+  const dialSize = Math.min(280, width - 48);
 
   return (
     <>
@@ -58,104 +82,96 @@ export function TimeField({
         style={({ pressed }) => [
           styles.pill,
           compact && styles.compact,
-          { backgroundColor: colors.surface2, borderColor: colors.border, opacity: disabled ? 0.45 : pressed ? 0.75 : 1 },
+          {
+            borderRadius: radius.input,
+            backgroundColor: colors.inputBg,
+            borderColor: colors.inputBorder,
+            opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
+          },
         ]}
       >
-        <AppText variant="body" tone="heading" numeric>
+        <AppText variant="body" tone="heading" weight="medium" numeric>
           {shown}
         </AppText>
       </Pressable>
       <Sheet visible={open} onClose={() => setOpen(false)} label={label}>
-        <View style={styles.sheet}>
-          <View style={styles.headRow}>
-            <AppText variant="section">{label}</AppText>
-            <AppText variant="section" tone="primary" numeric>
-              {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')}
-            </AppText>
-          </View>
-          <AppText variant="meta" tone="muted">
-            {vi.timePicker.hour.toUpperCase()}
+        <View style={styles.headRow}>
+          <AppText variant="section" style={styles.flex}>
+            {label}
           </AppText>
-          <View style={styles.grid}>
-            {HOURS.map((x) => (
-              <Cell
-                key={x}
-                label={String(x).padStart(2, '0')}
-                selected={x === hour}
-                onPress={() => setHour(x)}
-                a11y={`${x} ${vi.timePicker.hour}`}
-              />
-            ))}
-          </View>
-          <AppText variant="meta" tone="muted">
-            {vi.timePicker.minute.toUpperCase()}
-          </AppText>
-          <View style={styles.grid}>
-            {minutes.map((x) => (
-              <Cell
-                key={x}
-                label={`:${String(x).padStart(2, '0')}`}
-                selected={x === minute}
-                onPress={() => setMinute(x)}
-                a11y={`${x} ${vi.timePicker.minute}`}
-                wide
-              />
-            ))}
-          </View>
-          <Button label={vi.timePicker.done} onPress={commit} />
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{ checked: sound }}
+            accessibilityLabel={sound ? vi.timePicker.soundOff : vi.timePicker.soundOn}
+            onPress={() => {
+              primeAudio();
+              setSound({ dialTicks: !sound });
+            }}
+            hitSlop={4}
+            style={styles.iconBtn}
+          >
+            <Ionicons name={sound ? 'volume-medium-outline' : 'volume-mute-outline'} size={22} color={colors.textMuted} />
+          </Pressable>
         </View>
+
+        <TimeDial value={total} onChange={setTotal} onTick={sound ? playTick : undefined} size={dialSize} />
+
+        <View style={styles.typeRow}>
+          <AppText variant="secondary" weight="semibold" style={{ color: colors.textBody }}>
+            {vi.timePicker.typeLabel}
+          </AppText>
+          <TextInput
+            value={typed}
+            onChangeText={onType}
+            onSubmitEditing={commit}
+            placeholder={vi.timePicker.typePlaceholder}
+            placeholderTextColor={colors.textMuted}
+            selectionColor={colors.primaryText}
+            inputMode="numeric"
+            autoComplete="off"
+            autoCorrect={false}
+            returnKeyType="done"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            maxLength={8}
+            accessibilityLabel={vi.timePicker.typeLabel}
+            style={[
+              textStyle('body', fonts),
+              styles.input,
+              {
+                color: colors.textHeading,
+                fontFamily: fonts.medium,
+                backgroundColor: colors.inputBg,
+                borderColor: typedError ? colors.danger : focused ? colors.primaryText : colors.inputBorder,
+                borderRadius: radius.button,
+              },
+            ]}
+          />
+          <Button label={vi.timePicker.done} onPress={commit} large />
+        </View>
+        {typedError && (
+          <AppText variant="meta" tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {vi.timePicker.typeError}
+          </AppText>
+        )}
       </Sheet>
     </>
   );
 }
 
-function Cell({
-  label,
-  selected,
-  onPress,
-  a11y,
-  wide,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  a11y: string;
-  wide?: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.cell,
-        wide && styles.wide,
-        { backgroundColor: selected ? colors.primary : colors.surface2, opacity: pressed ? 0.75 : 1 },
-      ]}
-    >
-      <AppText variant="body" numeric style={{ color: selected ? '#0E1116' : colors.textHeading }}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   pill: {
     minWidth: 76,
     minHeight: touchTarget,
-    borderRadius: radius.input,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
   compact: { minWidth: 68, paddingHorizontal: spacing.sm },
-  sheet: { gap: spacing.md },
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  cell: { width: '15%', minWidth: 48, height: touchTarget, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
-  wide: { width: '22%' },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  iconBtn: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  typeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
+  input: { flex: 1, minWidth: 0, height: 48, borderWidth: 1, paddingHorizontal: 14, ...noOutline },
 });

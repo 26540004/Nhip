@@ -64,7 +64,7 @@ export function WeekdayChips({ value, onChange, multi }: { value: number[]; onCh
             onPress={() => onChange(multi ? (on ? value.filter((x) => x !== d) : [...value, d]) : [d])}
             style={({ pressed }) => [styles.day, { backgroundColor: on ? colors.primary : colors.surface2, opacity: pressed ? 0.75 : 1 }]}
           >
-            <AppText variant="secondary" style={{ color: on ? '#0E1116' : colors.textHeading, fontWeight: '600' }}>
+            <AppText variant="secondary" weight="semibold" style={{ color: on ? colors.onPrimary : colors.textHeading }}>
               {short[d]}
             </AppText>
           </Pressable>

@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../src/hooks/useInsets';
 import { AppText } from '../src/components/AppText';
 import { EmptyState } from '../src/components/EmptyState';
 import { QueryState } from '../src/components/QueryState';
@@ -12,13 +12,14 @@ import { useSearch } from '../src/lib/api/queries';
 import type { SearchHit } from '../src/lib/api/types';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radius, spacing, touchTarget } from '../src/theme/tokens';
-import { type as typeScale } from '../src/theme/typography';
+import { textStyle } from '../src/theme/typography';
+import { noOutline } from '../src/theme/web';
 
 const ICON = { task: 'checkbox-outline', note: 'document-text-outline', transcript: 'mic-outline' } as const;
 
 export default function SearchScreen() {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors, fonts } = useTheme();
+  const insets = useInsets();
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [q, setQ] = useState('');
@@ -37,7 +38,7 @@ export default function SearchScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.sm }]}>
       <View style={styles.bar}>
-        <View style={[styles.inputWrap, { backgroundColor: colors.surface2, borderColor: focused ? colors.primary : colors.border }]}>
+        <View style={[styles.inputWrap, { backgroundColor: colors.surface2, borderColor: focused ? colors.primaryText : colors.border }]}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
             autoFocus
@@ -45,12 +46,12 @@ export default function SearchScreen() {
             onChangeText={setText}
             placeholder={vi.search.placeholder}
             placeholderTextColor={colors.textMuted}
-            selectionColor={colors.primary}
+            selectionColor={colors.primaryText}
             accessibilityLabel={vi.search.placeholder}
             returnKeyType="search"
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            style={[typeScale.body, styles.input, { color: colors.textHeading }]}
+            style={[textStyle('body', fonts), styles.input, { color: colors.textHeading }]}
             onKeyPress={(e) => e.nativeEvent.key === 'Escape' && close()}
           />
         </View>
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   // Focus is shown on the wrapper border instead of the browser outline.
-  input: { flex: 1, minHeight: touchTarget, outlineWidth: 0 },
+  input: { flex: 1, minHeight: touchTarget, ...noOutline },
   cancel: { minHeight: touchTarget, justifyContent: 'center' },
   hint: { paddingHorizontal: spacing.lg },
   list: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: 80 },

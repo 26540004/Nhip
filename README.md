@@ -254,10 +254,11 @@ app/                      Expo Router (routes)
   (tabs)/                 index (Hôm nay), tasks, notes, calendar
   settings/               Cài đặt
 src/
-  components/             AppText, Button, Card, CapacityBar, DayTimeline, Sheet, SpaceFilterControl, EmptyState, AppTabBar
+  components/             AppText, Button, Card, CapacityBar, DayTimeline, Sheet, SpaceFilterControl, EmptyState, AppTabBar,
+                          TimeField + TimeDial (vòng chỉnh giờ), PriorityMark (▲ ● ▼)
   features/               today, quick-add, notes (trình soạn thảo), media (ảnh, link, ghi âm, phát lại),
-                          record (bộ ghi nền), settings, onboarding, … (mỗi tính năng một thư mục)
-  hooks/                  useResponsive, useKeyboardShortcuts, useNow
+                          record (bộ ghi nền), settings (+ Giao diện), mascot (mèo pixel Mực/Mochi), onboarding, …
+  hooks/                  useResponsive, useKeyboardShortcuts, useNow, useInsets (chừa chỗ cho huy hiệu Netlify)
   lib/
     time/                 tz.ts, intervals.ts, slots.ts, format.ts
     planning/             capacity.ts, priority.ts, engine.ts, validatePlan.ts, greedyPlan.ts
@@ -266,9 +267,12 @@ src/
     media/                hàng đợi tải lên, ảnh, tệp trên máy, tiện ích ghi âm
     settings/             kiểm tra & tóm tắt giờ giấc (hours.ts), rulesFromSettings
     export/               dựng & nén tệp xuất dữ liệu
+    today/                focus.ts (chọn việc "Bây giờ", "Làm ngay", "Tiếp theo")
+    sound/                tiếng tách tách (Web Audio / Taptic) và tiếng meo
+    web/                  service worker (mở offline), huy hiệu góc dưới phải
     api/                  supabase.ts, queryClient.ts
-  stores/                 ui.ts (Zustand)
-  theme/                  tokens.ts, typography.ts, ThemeProvider.tsx
+  stores/                 ui.ts, prefs.ts (giao diện, linh vật, âm thanh — lưu trên máy)
+  theme/                  tokens.ts (Neow + Meiow), typography.ts, fonts.ts, ThemeProvider.tsx
   i18n/vi.ts              mọi chuỗi tiếng Việt
   __tests__/              Jest
 supabase/

@@ -42,7 +42,7 @@ function Option({
       onPress={onPress}
       style={({ pressed }) => [styles.option, { backgroundColor: colors.surface2, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}
     >
-      <Ionicons name={icon} size={22} color={colors.primary} />
+      <Ionicons name={icon} size={22} color={colors.primaryText} />
       <View style={styles.flex}>
         <AppText variant="body" tone="heading">
           {title}
@@ -208,7 +208,7 @@ export function NoteAiSheet({
           </>
         ) : state.kind === 'working' ? (
           <View style={[styles.working, { backgroundColor: colors.primarySoft }]} accessibilityLiveRegion="polite">
-            <Ionicons name="sparkles" size={18} color={colors.primary} />
+            <Ionicons name="sparkles" size={18} color={colors.primaryText} />
             <AppText variant="body" tone="primary">
               {vi.notes.ai.working}
             </AppText>

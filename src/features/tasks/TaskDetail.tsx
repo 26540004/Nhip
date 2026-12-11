@@ -54,7 +54,8 @@ import { formatDayHeader, formatDurationLong, formatTimeRange } from '../../lib/
 import { dateKeyOf } from '../../lib/time/tz';
 import { useTheme } from '../../theme/ThemeProvider';
 import { spacing, touchTarget } from '../../theme/tokens';
-import { type as typeScale } from '../../theme/typography';
+import { textStyle } from '../../theme/typography';
+import { onTaskToggled } from '../mascot/events';
 
 type Field = 'space' | 'collection' | 'deadline' | 'estimate' | 'priority';
 
@@ -248,7 +249,7 @@ function NewTaskForm({ initialTitle, onClose }: { initialTitle: string; onClose:
 // ---------------------------------------------------------------------------
 
 function ExistingTask({ task, allTasks, onClose }: { task: Task; allTasks: Task[]; onClose: () => void }) {
-  const { colors } = useTheme();
+  const { colors, fonts } = useTheme();
   const now = useNow();
   const collections = useCollections().data ?? [];
   const update = useUpdateTask();
@@ -343,7 +344,10 @@ function ExistingTask({ task, allTasks, onClose }: { task: Task; allTasks: Task[
       <View style={styles.titleRow}>
         <Checkbox
           checked={done}
-          onChange={(v) => patch(completionPatch(v))}
+          onChange={(v) => {
+            patch(completionPatch(v));
+            onTaskToggled(v);
+          }}
           label={done ? vi.tasks.markTodo : vi.tasks.markDone}
           color={colors.success}
         />
@@ -353,8 +357,8 @@ function ExistingTask({ task, allTasks, onClose }: { task: Task; allTasks: Task[
           onBlur={() => title.trim() && title.trim() !== task.title && patch({ title: title.trim() })}
           multiline
           accessibilityLabel={vi.tasks.fields.title}
-          style={[typeScale.section, styles.flex, { color: colors.textHeading }, done && styles.strike]}
-          selectionColor={colors.primary}
+          style={[textStyle('section', fonts), styles.flex, { color: colors.textHeading }, done && styles.strike]}
+          selectionColor={colors.primaryText}
         />
       </View>
 
@@ -445,7 +449,10 @@ function ExistingTask({ task, allTasks, onClose }: { task: Task; allTasks: Task[
           <View key={s.id} style={styles.subRow}>
             <Checkbox
               checked={s.status === 'done'}
-              onChange={(v) => update.mutate({ id: s.id, patch: completionPatch(v) })}
+              onChange={(v) => {
+                update.mutate({ id: s.id, patch: completionPatch(v) });
+                onTaskToggled(v);
+              }}
               label={s.title}
               color={colors.success}
             />
@@ -615,6 +622,7 @@ const styles = StyleSheet.create({
 
 /** Photos and recordings attached to a task. */
 function TaskMedia({ task }: { task: Task }) {
+  const { colors } = useTheme();
   const owner = useMemo(() => ({ type: 'task' as const, id: task.id }), [task.id]);
   const media = useMediaActions(owner);
   const all = useAttachments(task.id).data ?? [];
@@ -648,13 +656,13 @@ function TaskMedia({ task }: { task: Task }) {
         <Button
           label={vi.media.addPhoto}
           variant="secondary"
-          icon={<Ionicons name="camera-outline" size={18} color="#F2F4F7" />}
+          icon={<Ionicons name="camera-outline" size={18} color={colors.textBody} />}
           onPress={() => setPicking(true)}
         />
         <Button
           label={vi.media.addRecording}
           variant="secondary"
-          icon={<Ionicons name="mic-outline" size={18} color="#F2F4F7" />}
+          icon={<Ionicons name="mic-outline" size={18} color={colors.textBody} />}
           onPress={() => router.push({ pathname: '/record', params: { task: task.id } })}
         />
       </View>

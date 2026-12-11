@@ -50,7 +50,7 @@ export function QueryState({
   if (isLoading) {
     return (
       <View style={styles.center} accessibilityLabel={vi.states.loading}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryText} />
         <AppText variant="secondary" tone="muted">
           {vi.states.loading}
         </AppText>

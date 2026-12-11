@@ -78,6 +78,7 @@ const styles = StyleSheet.create({
 });
 
 export function DataScreen() {
+  const { colors } = useTheme();
   const online = useOnline();
   const [busy, setBusy] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
@@ -116,7 +117,7 @@ export function DataScreen() {
         ) : null}
         <Button
           label={busy ? vi.settingsPages.data.exporting : vi.settingsPages.data.export}
-          icon={<Ionicons name="download-outline" size={18} color="#0E1116" />}
+          icon={<Ionicons name="download-outline" size={18} color={colors.onPrimary} />}
           loading={busy}
           disabled={!online && !isDemo}
           onPress={() => void run()}

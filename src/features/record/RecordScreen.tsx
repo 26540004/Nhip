@@ -162,8 +162,8 @@ function Setup({
             value={transcribe && !privacy}
             disabled={privacy}
             onValueChange={setTranscribe}
-            trackColor={{ true: colors.primary, false: colors.surface2 }}
-            thumbColor={colors.textHeading}
+            trackColor={{ true: colors.primary, false: colors.inputBorder }}
+            thumbColor="#FFFFFF"
           />
         </View>
       </Card>
@@ -176,7 +176,7 @@ function Setup({
           onPress={() => void start()}
           style={({ pressed }) => [styles.recordBtn, { backgroundColor: colors.danger, opacity: pressed || busy ? 0.7 : 1 }]}
         >
-          <Ionicons name="mic" size={40} color="#0E1116" />
+          <Ionicons name="mic" size={40} color={colors.onDanger} />
         </Pressable>
         <AppText variant="body" tone="heading">
           {vi.record.start}
@@ -279,7 +279,7 @@ function Live() {
           <View style={styles.wrap}>
             {session.bookmarks.map((b, i) => (
               <View key={i} style={[styles.bookmark, { backgroundColor: colors.primarySoft }]}>
-                <Ionicons name="bookmark" size={12} color={colors.primary} />
+                <Ionicons name="bookmark" size={12} color={colors.primaryText} />
                 <AppText variant="meta" tone="primary" numeric>
                   {formatDuration(b.at_sec)}
                 </AppText>
@@ -315,7 +315,7 @@ function RoundButton({
   const { colors } = useTheme();
   const size = big ? 84 : 64;
   const bg = big ? colors.textHeading : tone === 'danger' ? colors.danger : colors.surface2;
-  const fg = big || tone === 'danger' ? '#0E1116' : colors.textHeading;
+  const fg = big ? colors.bg : tone === 'danger' ? colors.onDanger : colors.textHeading;
   return (
     <View style={styles.roundWrap}>
       <Pressable
@@ -341,10 +341,11 @@ function RoundButton({
 // ---------------------------------------------------------------------------
 
 function Saved({ onClose }: { onClose: () => void }) {
+  const { colors } = useTheme();
   const r = useRecorderStore((s) => s.lastResult)!;
   return (
     <View style={[styles.gap, styles.center]}>
-      <Ionicons name={r.saved ? 'checkmark-circle' : 'alert-circle'} size={56} color={r.saved ? '#3DD68C' : '#F5C451'} />
+      <Ionicons name={r.saved ? 'checkmark-circle' : 'alert-circle'} size={56} color={r.saved ? colors.success : colors.warning} />
       <AppText variant="section" style={styles.textCenter}>
         {r.recovered && r.saved
           ? vi.record.recovered(r.segmentCount)

@@ -17,7 +17,8 @@ export function Checkbox({
   color?: string;
 }) {
   const { colors } = useTheme();
-  const tint = color ?? colors.primary;
+  const tint = color ?? colors.success;
+  const ink = tint === colors.success ? colors.onSuccess : colors.onPrimary;
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -30,8 +31,8 @@ export function Checkbox({
       }}
       style={styles.target}
     >
-      <View style={[styles.box, { borderColor: checked ? tint : colors.textMuted, backgroundColor: checked ? tint : 'transparent' }]}>
-        {checked && <Ionicons name="checkmark" size={14} color="#0E1116" />}
+      <View style={[styles.box, { borderColor: checked ? tint : colors.checkRing, backgroundColor: checked ? tint : 'transparent' }]}>
+        {checked && <Ionicons name="checkmark" size={14} color={ink} />}
       </View>
     </Pressable>
   );

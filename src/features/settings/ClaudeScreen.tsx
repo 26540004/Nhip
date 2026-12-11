@@ -62,8 +62,8 @@ export function ClaudeScreen() {
                   setAuto(v);
                   void setAutoReport(v);
                 }}
-                trackColor={{ true: colors.primary, false: colors.surface2 }}
-                thumbColor={colors.textHeading}
+                trackColor={{ true: colors.primary, false: colors.inputBorder }}
+                thumbColor="#FFFFFF"
               />
             </View>
             <AppText variant="secondary" tone="muted">

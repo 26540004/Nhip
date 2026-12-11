@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../hooks/useInsets';
 import { useResponsive } from '../hooks/useResponsive';
 import { vi } from '../i18n/vi';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing } from '../theme/tokens';
+import { spacing } from '../theme/tokens';
 
 /**
  * Bottom sheet (phone) / centered dialog (desktop). Keyboard-aware. Esc closes on web
@@ -22,14 +22,14 @@ export function Sheet({
   children: ReactNode;
   label: string;
 }) {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors, radius } = useTheme();
+  const insets = useInsets();
   const { mode } = useResponsive();
   const centered = mode !== 'phone';
 
   return (
     <Modal visible={visible} transparent animationType={centered ? 'fade' : 'slide'} onRequestClose={onClose} accessibilityViewIsModal>
-      <Pressable accessibilityLabel={vi.common.close} style={styles.backdrop} onPress={onClose} />
+      <Pressable accessibilityLabel={vi.common.close} style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.container, centered && styles.centeredContainer]}
@@ -39,11 +39,17 @@ export function Sheet({
           accessibilityLabel={label}
           style={[
             styles.sheet,
-            { backgroundColor: colors.surface, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, spacing.lg) },
-            centered && styles.dialog,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderTopLeftRadius: radius.sheet,
+              borderTopRightRadius: radius.sheet,
+              paddingBottom: Math.max(insets.bottom + spacing.sm, spacing.xl),
+            },
+            centered && [styles.dialog, { borderRadius: radius.sheet, paddingBottom: spacing.xl + insets.bottom / 2 }],
           ]}
         >
-          {!centered && <View style={[styles.grabber, { backgroundColor: colors.border }]} />}
+          {!centered && <View style={[styles.grabber, { backgroundColor: colors.grabber }]} />}
           {children}
         </View>
       </KeyboardAvoidingView>
@@ -52,16 +58,15 @@ export function Sheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
+  backdrop: { ...StyleSheet.absoluteFill },
   container: { flex: 1, justifyContent: 'flex-end' },
   centeredContainer: { justifyContent: 'center', alignItems: 'center' },
   sheet: {
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
     borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
+    paddingHorizontal: spacing.xl - 4,
+    paddingTop: spacing.sm + 2,
+    gap: spacing.md + 2,
   },
-  dialog: { width: 560, maxWidth: '92%', borderRadius: radius.sheet, paddingBottom: spacing.lg },
-  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: spacing.xs },
+  dialog: { width: 560, maxWidth: '92%', paddingTop: spacing.xl },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: spacing.xs },
 });

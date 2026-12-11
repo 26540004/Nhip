@@ -16,7 +16,7 @@ import { useCollections } from '../../src/lib/api/queries';
 import type { Collection, Space } from '../../src/lib/api/types';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { spacing, touchTarget } from '../../src/theme/tokens';
-import { type as typeScale } from '../../src/theme/typography';
+import { textStyle } from '../../src/theme/typography';
 
 export default function CollectionsScreen() {
   const q = useCollections();
@@ -79,7 +79,7 @@ function Group({ space, items }: { space: Space; items: Collection[] }) {
 }
 
 function Row({ c, onRename, onArchive }: { c: Collection; onRename: (n: string) => void; onArchive: () => void }) {
-  const { colors } = useTheme();
+  const { colors, fonts } = useTheme();
   const [name, setName] = useState(c.name);
   return (
     <View style={styles.row}>
@@ -88,8 +88,8 @@ function Row({ c, onRename, onArchive }: { c: Collection; onRename: (n: string) 
         onChangeText={setName}
         onBlur={() => name.trim() && name.trim() !== c.name && onRename(name.trim())}
         accessibilityLabel={vi.collections.namePlaceholder}
-        style={[typeScale.body, styles.flex, { color: c.archived ? colors.textMuted : colors.textHeading }]}
-        selectionColor={colors.primary}
+        style={[textStyle('body', fonts), styles.flex, { color: c.archived ? colors.textMuted : colors.textHeading }]}
+        selectionColor={colors.primaryText}
       />
       <Pressable
         accessibilityRole="button"

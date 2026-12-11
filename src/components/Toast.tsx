@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
+import { useInsets } from '../hooks/useInsets';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
 import { AppText } from './AppText';
@@ -28,7 +28,7 @@ export function showToast(message: string, opts: { tone?: 'info' | 'error'; acti
 
 export function ToastHost() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { message, tone, action, durationMs, id } = useToastStore();
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function ToastHost() {
       <View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        style={[styles.toast, { backgroundColor: colors.surface2, borderColor: tone === 'error' ? colors.danger : colors.border }]}
+        style={[styles.toast, { backgroundColor: colors.surface, borderColor: tone === 'error' ? colors.danger : colors.border }]}
       >
         <AppText variant="secondary" tone={tone === 'error' ? 'danger' : 'heading'} style={styles.flex}>
           {message}
@@ -57,7 +57,7 @@ export function ToastHost() {
             }}
             hitSlop={8}
           >
-            <AppText variant="secondary" tone="primary" style={{ fontFamily: 'Inter_600SemiBold' }}>
+            <AppText variant="secondary" tone="primary" weight="semibold">
               {action.label}
             </AppText>
           </Pressable>

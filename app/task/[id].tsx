@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../src/hooks/useInsets';
 import { TaskDetail } from '../../src/features/tasks/TaskDetail';
 import { vi } from '../../src/i18n/vi';
 import { useTheme } from '../../src/theme/ThemeProvider';
@@ -10,7 +10,7 @@ import { spacing, touchTarget } from '../../src/theme/tokens';
 export default function TaskRoute() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/tasks'));
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>

@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { Chip } from '../../components/Chip';
 import { HeaderIconButton } from '../../components/HeaderIconButton';
@@ -30,7 +30,7 @@ import { classOccurrences, workWindows } from '../../lib/time/slots';
 import { addDaysToKey, dateKeyOf, type DateKey, localToInstant, MINUTE, weekdayOfKey } from '../../lib/time/tz';
 import { useUiStore } from '../../stores/ui';
 import { useTheme } from '../../theme/ThemeProvider';
-import { radius, spacing } from '../../theme/tokens';
+import { alpha, radius, spacing } from '../../theme/tokens';
 import { BlockSheet } from './BlockSheet';
 import { planTaskOf, usePlanningData } from './usePlanningData';
 
@@ -42,7 +42,7 @@ const SNAP_MIN = 15;
 
 export function CalendarScreen() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { mode } = useResponsive();
   const filter = useUiStore((s) => s.spaceFilter.calendar);
   const [view, setView] = useState<View3>(mode === 'desktop' ? 'week' : mode === 'twoPane' ? 'week' : 'three');
@@ -194,7 +194,7 @@ export function CalendarScreen() {
                           title={`${vi.today.classTag} · ${name}`}
                           range={formatTimeRange(c.start, c.end, tz)}
                           bar={colors.study}
-                          fill="rgba(63,182,255,0.28)"
+                          fill={alpha(colors.study, 0.28)}
                         />
                       );
                     })}
@@ -229,7 +229,7 @@ export function CalendarScreen() {
                               {
                                 top: y(d, start),
                                 height: Math.max(22, y(d, end) - y(d, start)),
-                                borderColor: colors.primary,
+                                borderColor: colors.primaryText,
                                 backgroundColor: colors.primarySoft,
                               },
                             ]}
@@ -267,7 +267,7 @@ export function CalendarScreen() {
                       },
                     )}
                     {now >= d0 && now < d1 && (
-                      <View pointerEvents="none" style={[styles.now, { top: y(d, now), backgroundColor: colors.primary }]} />
+                      <View pointerEvents="none" style={[styles.now, { top: y(d, now), backgroundColor: colors.primaryText }]} />
                     )}
                   </View>
                 );
@@ -384,7 +384,7 @@ function DraggableBlock({
             transform: drag ? [{ translateX: drag.x }, { translateY: drag.y }] : [],
             zIndex: drag ? 10 : 1,
           },
-          drag && { borderColor: colors.primary, borderWidth: 1 },
+          drag && { borderColor: colors.primaryText, borderWidth: 1 },
           Platform.OS === 'web' && ({ cursor: drag ? 'grabbing' : 'grab' } as object),
         ]}
       >

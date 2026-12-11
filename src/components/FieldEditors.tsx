@@ -12,6 +12,7 @@ import { formatDurationLong } from '../lib/time/format';
 import { APP_TZ, addDaysToKey, dateKeyOf, localToInstant, toLocalIso, weekdayOfKey } from '../lib/time/tz';
 import { spacing } from '../theme/tokens';
 import { Chip } from './Chip';
+import { PriorityMark } from './PriorityMark';
 import { TextField } from './TextField';
 
 export function formatDeadlineShort(iso: string | null, tz: string = APP_TZ): string {
@@ -139,8 +140,7 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
         <Chip
           key={p}
           label={vi.priority[p]}
-          icon={p === 1 ? 'arrow-up-circle' : p === 2 ? 'remove-circle-outline' : 'arrow-down-circle-outline'}
-          tone={p === 1 ? 'danger' : 'neutral'}
+          leading={<PriorityMark priority={p} />}
           selected={value === p}
           onPress={() => onChange(p)}
           accessibilityLabel={`${vi.tasks.fields.priority} ${vi.priority[p]}`}

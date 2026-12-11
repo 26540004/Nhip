@@ -68,9 +68,9 @@ export function WorkHoursEditor({ rows, onSave }: { rows: WorkHoursRow[]; onSave
                 accessibilityLabel={`${vi.weekdays[d]}: ${vi.settingsPages.workHours.title}`}
                 value={r.enabled}
                 onValueChange={(v) => change(d, { enabled: v })}
-                trackColor={{ true: colors.primary, false: colors.surface2 }}
-                thumbColor={colors.textHeading}
-                {...({ activeThumbColor: colors.textHeading } as object)}
+                trackColor={{ true: colors.primary, false: colors.inputBorder }}
+                thumbColor="#FFFFFF"
+                {...({ activeThumbColor: '#FFFFFF' } as object)}
               />
             </View>
             {r.enabled && (
@@ -99,9 +99,9 @@ export function WorkHoursEditor({ rows, onSave }: { rows: WorkHoursRow[]; onSave
                     onValueChange={(v) =>
                       change(d, v ? { break_start: '12:00', break_end: '13:00' } : { break_start: null, break_end: null })
                     }
-                    trackColor={{ true: colors.primary, false: colors.surface2 }}
-                    thumbColor={colors.textHeading}
-                    {...({ activeThumbColor: colors.textHeading } as object)}
+                    trackColor={{ true: colors.primary, false: colors.inputBorder }}
+                    thumbColor="#FFFFFF"
+                    {...({ activeThumbColor: '#FFFFFF' } as object)}
                   />
                   <AppText variant="secondary" tone={hasLunch ? 'body' : 'muted'}>
                     {vi.settingsPages.workHours.lunch}

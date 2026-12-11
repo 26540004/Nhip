@@ -1,9 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { queryClient } from '../../lib/api/queryClient';
 import { supabase } from '../../lib/api/supabase';
 import { oauthErrorCode, oauthErrorFromUrl, stripOAuthErrorParams } from './oauthError';
+import { sessionAfterRestore } from './offlineSession';
 
 interface SessionState {
   session: Session | null;
@@ -38,12 +40,29 @@ export function clearAuthErrorFromAddress(): void {
 
 let started = false;
 
+/** The session supabase-js saved on this device (read directly, no network). */
+async function storedSession(): Promise<unknown> {
+  try {
+    const key = (supabase?.auth as unknown as { storageKey?: string } | undefined)?.storageKey;
+    if (!key) return null;
+    const raw = isBrowser() ? window.localStorage.getItem(key) : await AsyncStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Restore the stored session and follow auth changes. Idempotent. */
 export function startSessionListener(): void {
   if (started || !supabase) return;
   started = true;
-  void supabase.auth.getSession().then(({ data }) => useSessionStore.setState({ session: data.session, ready: true }));
+  void supabase.auth.getSession().then(async ({ data, error }) => {
+    const session = data.session ?? sessionAfterRestore({ session: null, error }, error ? await storedSession() : null);
+    useSessionStore.setState({ session, ready: true });
+  });
   supabase.auth.onAuthStateChange((event, session) => {
+    // The initial state comes from getSession() above (which keeps an offline session).
+    if (event === 'INITIAL_SESSION') return;
     const prev = useSessionStore.getState().session;
     useSessionStore.setState({ session, ready: true });
     // Another user (or sign-out) → drop cached data so nothing leaks between accounts.

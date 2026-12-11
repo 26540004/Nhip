@@ -22,7 +22,7 @@ import type { Attachment } from '../../lib/api/types';
 import { type MediaBlock, parseInline, type TextBlock } from '../../lib/notes/doc';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing, touchTarget } from '../../theme/tokens';
-import { type as typeScale } from '../../theme/typography';
+import { textStyle } from '../../theme/typography';
 import { AudioCard, type TaskContext } from '../media/AudioCard';
 import { ImageThumb } from '../media/ImageThumb';
 import { LinkCard } from '../media/LinkCard';
@@ -59,7 +59,7 @@ interface TextBlockProps {
 
 export function TextBlockView({ ref, ...props }: TextBlockProps & { ref?: Ref<BlockHandle> }) {
   const { block } = props;
-  const { colors } = useTheme();
+  const { colors, fonts } = useTheme();
   const input = useRef<TextInputInstance>(null);
   const sel = useRef<Selection>({ start: block.text.length, end: block.text.length });
   const [editing, setEditing] = useState(false);
@@ -100,7 +100,7 @@ export function TextBlockView({ ref, ...props }: TextBlockProps & { ref?: Ref<Bl
   }, [editing, showStyled]);
 
   const style = [
-    block.type === 'h1' ? typeScale.section : block.type === 'h2' ? typeScale.listTitle : typeScale.body,
+    textStyle(block.type === 'h1' ? 'section' : block.type === 'h2' ? 'listTitle' : 'body', fonts),
     { color: block.type === 'h1' || block.type === 'h2' ? colors.textHeading : colors.textBody },
     block.type === 'check' && (block.checked || block.taskId)
       ? { color: colors.textMuted, textDecorationLine: 'line-through' as const }
@@ -139,7 +139,7 @@ export function TextBlockView({ ref, ...props }: TextBlockProps & { ref?: Ref<Bl
         <Pressable accessibilityRole="text" onPress={() => setEditing(true)} style={styles.flex}>
           <Text style={style}>
             {parseInline(block.text).map((s, i) => (
-              <Text key={i} style={[s.bold && styles.bold, s.italic && styles.italic]}>
+              <Text key={i} style={[s.bold && { fontFamily: fonts.bold }, s.italic && styles.italic]}>
                 {s.text}
               </Text>
             ))}
@@ -162,7 +162,7 @@ export function TextBlockView({ ref, ...props }: TextBlockProps & { ref?: Ref<Bl
           }}
           placeholder={props.placeholder}
           placeholderTextColor={colors.textMuted}
-          selectionColor={colors.primary}
+          selectionColor={colors.primaryText}
           accessibilityLabel={props.placeholder ?? vi.notes.format[block.type === 'p' ? 'toolbar' : block.type]}
           textStyle={[style, styles.input]}
         />
@@ -182,7 +182,7 @@ export function TextBlockView({ ref, ...props }: TextBlockProps & { ref?: Ref<Bl
         ) : (
           !block.checked && (
             <Pressable accessibilityRole="button" accessibilityLabel={vi.notes.toTask} onPress={props.onConvert} style={styles.side}>
-              <Ionicons name="checkbox-outline" size={18} color={colors.primary} />
+              <Ionicons name="checkbox-outline" size={18} color={colors.primaryText} />
             </Pressable>
           )
         ))}

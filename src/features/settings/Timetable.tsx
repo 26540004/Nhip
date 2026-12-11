@@ -92,7 +92,7 @@ export function TimetableScreen() {
         )}
         <Button
           label={vi.settingsPages.timetable.addSession}
-          icon={<Ionicons name="add" size={18} color="#0E1116" />}
+          icon={<Ionicons name="add" size={18} color={colors.onPrimary} />}
           onPress={() => setEditing('new')}
         />
 

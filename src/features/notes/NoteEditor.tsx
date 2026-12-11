@@ -40,7 +40,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../theme/ThemeProvider';
 import { spacing, touchTarget } from '../../theme/tokens';
-import { type as typeScale } from '../../theme/typography';
+import { textStyle } from '../../theme/typography';
 import { useMediaActions } from '../media/actions';
 import { useRecorderStore } from '../record/store';
 import { type BlockHandle, MediaBlockView, type Selection, TextBlockView } from './BlockView';
@@ -65,7 +65,7 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose: () =>
 }
 
 function Editor({ note, onClose }: { note: Note; onClose: () => void }) {
-  const { colors } = useTheme();
+  const { colors, fonts } = useTheme();
   const qc = useQueryClient();
   const collections = useCollections().data ?? [];
   const privacy = Boolean(useSettings().data?.profile?.ai_privacy_mode);
@@ -348,9 +348,9 @@ function Editor({ note, onClose }: { note: Note; onClose: () => void }) {
             }}
             placeholder={vi.notes.titlePlaceholder}
             placeholderTextColor={colors.textMuted}
-            selectionColor={colors.primary}
+            selectionColor={colors.primaryText}
             accessibilityLabel={vi.notes.titlePlaceholder}
-            textStyle={[typeScale.screenTitle, styles.title, { color: colors.textHeading }]}
+            textStyle={[textStyle('screenTitle', fonts), { fontFamily: fonts.bold }, styles.title, { color: colors.textHeading }]}
             blurOnSubmit
             onSubmitEditing={() => {
               const first = doc.blocks.find(isTextBlock);
@@ -459,7 +459,7 @@ function IconToggle({
       onPress={onPress}
       style={styles.icon}
     >
-      <Ionicons name={icon} size={20} color={active ? colors.primary : colors.textMuted} />
+      <Ionicons name={icon} size={20} color={active ? colors.primaryText : colors.textMuted} />
     </Pressable>
   );
 }

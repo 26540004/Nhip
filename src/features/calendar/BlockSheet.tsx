@@ -18,6 +18,7 @@ import { formatDayHeader, formatDurationLong, formatTimeRange } from '../../lib/
 import { addDaysToKey, dateKeyOf, localToInstant, MINUTE } from '../../lib/time/tz';
 import { spacing } from '../../theme/tokens';
 import { planTaskOf, type usePlanningData } from './usePlanningData';
+import { onTaskToggled } from '../mascot/events';
 
 export function BlockSheet({
   block,
@@ -114,6 +115,7 @@ export function BlockSheet({
             variant="secondary"
             onPress={() => {
               update.mutate({ id: task.id, patch: completionPatch(true) });
+              onTaskToggled(true);
               onClose();
             }}
           />

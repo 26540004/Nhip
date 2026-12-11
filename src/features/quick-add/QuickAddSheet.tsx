@@ -15,6 +15,7 @@ import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
+import { PriorityMark } from '../../components/PriorityMark';
 import {
   CollectionPicker,
   DeadlineEditor,
@@ -40,13 +41,14 @@ import { useUiStore } from '../../stores/ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { diffCorrections, type DraftFields } from './corrections';
 import { radius, spacing } from '../../theme/tokens';
-import { type as typeScale } from '../../theme/typography';
+import { textStyle } from '../../theme/typography';
+import { noOutline } from '../../theme/web';
 
 type Draft = ParsedTask & { key: string; includeSubtasks: boolean; ai: DraftFields };
 type Field = 'space' | 'collection' | 'deadline' | 'estimate' | 'priority';
 
 export function QuickAddSheet() {
-  const { colors } = useTheme();
+  const { colors, fonts } = useTheme();
   const open = useUiStore((s) => s.quickAddOpen);
   const setOpen = useUiStore((s) => s.setQuickAddOpen);
   const filter = useUiStore((s) => s.spaceFilter.today);
@@ -189,7 +191,7 @@ export function QuickAddSheet() {
 
   return (
     <Sheet visible={open} onClose={close} label={vi.quickAdd.title}>
-      <View style={[styles.inputRow, { backgroundColor: colors.surface2, borderColor: focused ? colors.primary : colors.border }]}>
+      <View style={[styles.inputRow, { backgroundColor: colors.surface2, borderColor: focused ? colors.primaryText : colors.border }]}>
         <TextInput
           autoFocus
           value={text}
@@ -200,13 +202,13 @@ export function QuickAddSheet() {
           }}
           placeholder={vi.quickAdd.placeholder}
           placeholderTextColor={colors.textMuted}
-          selectionColor={colors.primary}
+          selectionColor={colors.primaryText}
           returnKeyType="go"
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onSubmitEditing={() => void analyze()}
           accessibilityLabel={vi.quickAdd.title}
-          style={[typeScale.listTitle, styles.input, { color: colors.textHeading }]}
+          style={[textStyle('listTitle', fonts), styles.input, { color: colors.textHeading }]}
           maxLength={1000}
         />
       </View>
@@ -268,8 +270,8 @@ export function QuickAddSheet() {
                     value={d.title}
                     onChangeText={(v) => update(d.key, { title: v })}
                     accessibilityLabel={vi.tasks.fields.title}
-                    style={[typeScale.listTitle, { color: colors.textHeading }]}
-                    selectionColor={colors.primary}
+                    style={[textStyle('listTitle', fonts), { color: colors.textHeading }]}
+                    selectionColor={colors.primaryText}
                   />
                   <View style={styles.chips}>
                     <Chip
@@ -292,8 +294,8 @@ export function QuickAddSheet() {
                     />
                     <Chip
                       label={vi.priority[d.priority]}
-                      icon={d.priority === 1 ? 'arrow-up-circle' : 'remove-circle-outline'}
-                      tone={d.priority === 1 ? 'danger' : 'neutral'}
+                      leading={<PriorityMark priority={d.priority} />}
+                      tint={colors.priority[d.priority]}
                       onPress={() => toggle('priority')}
                     />
                     {d.subtasks.length > 0 && (
@@ -363,7 +365,7 @@ export function QuickAddSheet() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   inputRow: { borderRadius: radius.input, borderWidth: 1, paddingHorizontal: spacing.md },
-  input: { minHeight: 52, outlineWidth: 0 },
+  input: { minHeight: 52, ...noOutline },
   actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   previews: { maxHeight: 460 },
   previewList: { gap: spacing.md },

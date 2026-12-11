@@ -127,7 +127,7 @@ export default function GoogleSettings() {
             </AppText>
             <Button
               label={needsReconnect ? vi.google.reconnect : vi.google.connect}
-              icon={<Ionicons name="logo-google" size={16} color="#0E1116" />}
+              icon={<Ionicons name="logo-google" size={16} color={colors.onPrimary} />}
               loading={busy}
               onPress={() => void connect()}
             />
@@ -165,7 +165,7 @@ export default function GoogleSettings() {
               {vi.google.target.toUpperCase()}
             </AppText>
             <View style={styles.row}>
-              <Ionicons name="calendar" size={18} color={colors.primary} />
+              <Ionicons name="calendar" size={18} color={colors.primaryText} />
               <AppText variant="body" tone="heading">
                 {vi.google.targetName}
               </AppText>
@@ -193,7 +193,7 @@ export default function GoogleSettings() {
                     onPress={() => void toggleRead(c.primary && conn?.read_calendar_ids.includes('primary') ? 'primary' : c.id)}
                     style={styles.calRow}
                   >
-                    <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.primary : colors.textMuted} />
+                    <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.primaryText : colors.textMuted} />
                     <View style={[styles.dot, { backgroundColor: c.color ?? colors.external }]} />
                     <AppText variant="body" tone="heading" style={styles.flex} numberOfLines={1}>
                       {c.summary}

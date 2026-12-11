@@ -32,7 +32,7 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
-  backgroundColor: '#0E1116',
+  backgroundColor: '#0A0C1D',
   ios: {
     bundleIdentifier: FREE_SIGNING && process.env.NHIP_BUNDLE_ID ? process.env.NHIP_BUNDLE_ID : bundleIdentifier,
     supportsTablet: false,
@@ -61,7 +61,7 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#0E1116',
+        backgroundColor: '#0A0C1D',
         image: './assets/splash-icon.png',
         imageWidth: 160,
       },

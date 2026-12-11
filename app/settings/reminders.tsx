@@ -96,9 +96,9 @@ export default function RemindersSettings() {
                       accessibilityLabel={label}
                       value={r[flag]}
                       onValueChange={(v) => update.mutate({ [flag]: v })}
-                      trackColor={{ true: colors.primary, false: colors.surface2 }}
-                      thumbColor={colors.textHeading}
-                      {...({ activeThumbColor: colors.textHeading } as object)}
+                      trackColor={{ true: colors.primary, false: colors.inputBorder }}
+                      thumbColor="#FFFFFF"
+                      {...({ activeThumbColor: '#FFFFFF' } as object)}
                     />
                   </View>
                   {r[flag] && (

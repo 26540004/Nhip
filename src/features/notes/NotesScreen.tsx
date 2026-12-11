@@ -7,7 +7,7 @@ import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { Chip } from '../../components/Chip';
 import { EmptyState } from '../../components/EmptyState';
@@ -40,7 +40,7 @@ function shortDate(iso: string): string {
 
 export function NotesScreen() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { mode } = useResponsive();
   const split = mode !== 'phone';
   const space = useUiStore((s) => s.spaceFilter.notes);
@@ -70,7 +70,7 @@ export function NotesScreen() {
         style={[styles.card, { backgroundColor: selected === n.id ? colors.surface2 : colors.surface, borderColor: colors.border }]}
       >
         <View style={styles.cardHead}>
-          {n.pinned && <Ionicons name="pin" size={14} color={colors.primary} />}
+          {n.pinned && <Ionicons name="pin" size={14} color={colors.primaryText} />}
           <AppText variant="listTitle" numberOfLines={1} style={styles.flex}>
             {n.title || vi.notes.untitled}
           </AppText>

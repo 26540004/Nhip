@@ -7,8 +7,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { spacing, touchTarget } from '../theme/tokens';
 import { AppText } from './AppText';
 import { Checkbox } from './Checkbox';
-
-const PRIORITY_ICON = { 1: 'arrow-up-circle', 2: 'remove-circle-outline', 3: 'arrow-down-circle-outline' } as const;
+import { PriorityMark } from './PriorityMark';
 
 /**
  * Task row: checkbox, title (strike-through when done), space dot, collection, deadline
@@ -36,7 +35,6 @@ export function TaskRow({
   const overdue = !done && task.deadline_at != null && Date.parse(task.deadline_at) < now;
   const spaceColor = task.space === 'study' ? colors.study : colors.work;
   const countdown = task.deadline_at ? formatCountdown(Date.parse(task.deadline_at), now) : null;
-  const priorityColor = task.priority === 1 ? colors.danger : task.priority === 2 ? colors.textMuted : colors.textMuted;
   const a11y = [
     task.title,
     vi.space[task.space],
@@ -53,7 +51,13 @@ export function TaskRow({
     <View style={[styles.row, selected && { backgroundColor: colors.surface2 }]}>
       <Checkbox checked={done} onChange={onToggle} label={done ? vi.tasks.markTodo : vi.tasks.markDone} color={colors.success} />
       <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} style={styles.body}>
-        <AppText variant="body" tone={done ? 'muted' : 'heading'} numberOfLines={2} style={done ? styles.strike : undefined}>
+        <AppText
+          variant="body"
+          weight="medium"
+          tone={done ? 'muted' : 'heading'}
+          numberOfLines={2}
+          style={done ? styles.strike : undefined}
+        >
           {task.title}
         </AppText>
         <View style={styles.meta}>
@@ -80,7 +84,7 @@ export function TaskRow({
       </Pressable>
       <View style={styles.icons}>
         {scheduled && <Ionicons name="calendar" size={16} color={colors.textMuted} accessibilityElementsHidden />}
-        <Ionicons name={PRIORITY_ICON[task.priority]} size={18} color={priorityColor} accessibilityElementsHidden />
+        <PriorityMark priority={task.priority} />
       </View>
     </View>
   );

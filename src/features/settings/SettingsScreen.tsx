@@ -20,12 +20,14 @@ import { isDemo } from '../../lib/api/supabase';
 import { hhmm, summarizeCapacity, summarizeWindows, summarizeWorkHours } from '../../lib/settings/hours';
 import { formatDurationCompact } from '../../lib/time/format';
 import { dateKeyOf } from '../../lib/time/tz';
+import { mascotName, usePrefsStore } from '../../stores/prefs';
 import { useTheme } from '../../theme/ThemeProvider';
 import { spacing, touchTarget } from '../../theme/tokens';
 import { signOut, useSession } from '../auth/session';
 
 export function SettingsScreen() {
-  const { colors } = useTheme();
+  const { colors, name: themeName } = useTheme();
+  const mascot = usePrefsStore((st) => st.mascot);
   const { session } = useSession();
   const settings = useSettings();
   const google = useGoogleConnection().data;
@@ -115,6 +117,15 @@ export function SettingsScreen() {
 
       <Section title={vi.settings.sections.app}>
         <SettingsRow
+          icon="color-palette-outline"
+          title={vi.appearance.title}
+          summary={vi.settings.appearanceSummary(
+            vi.appearance.themes[themeName].name,
+            mascot.enabled ? mascotName(mascot.names, themeName) : null,
+          )}
+          onPress={() => router.push('/settings/appearance')}
+        />
+        <SettingsRow
           icon="notifications-outline"
           title={vi.reminders.title}
           summary={
@@ -163,9 +174,9 @@ export function SettingsScreen() {
               value={profile?.ai_privacy_mode ?? false}
               disabled={!profile}
               onValueChange={(v) => updateProfile.mutate({ ai_privacy_mode: v })}
-              trackColor={{ true: colors.primary, false: colors.surface2 }}
-              thumbColor={colors.textHeading}
-              {...({ activeThumbColor: colors.textHeading } as object)}
+              trackColor={{ true: colors.primary, false: colors.inputBorder }}
+              thumbColor="#FFFFFF"
+              {...({ activeThumbColor: '#FFFFFF' } as object)}
             />
           </View>
           <AppText variant="secondary" tone="muted">

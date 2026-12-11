@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { vi } from '../../i18n/vi';
 import { useAttachments } from '../../lib/api/queries';
@@ -20,7 +20,7 @@ const MAX_SCALE = 5;
 
 export function ImageViewer() {
   const { owner, id } = useLocalSearchParams<{ owner: string; id: string }>();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const images = (useAttachments(owner).data ?? []).filter((a) => a.type === 'image');
   const [current, setCurrent] = useState(id);
   const index = Math.max(

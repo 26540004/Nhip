@@ -4,13 +4,16 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { vi } from '../../i18n/vi';
 import { isReporting, reportException } from '../../lib/errors/reporter';
-import { darkColors as c } from '../../theme/tokens';
+import { usePrefsStore } from '../../stores/prefs';
+import { themes } from '../../theme/tokens';
 
 export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
   const reported = isReporting();
+  // Read the saved theme without subscribing: this screen must render even if stores are broken.
+  const c = themes[usePrefsStore.getState().theme]?.colors ?? themes.neow.colors;
   useEffect(() => reportException(error, 'crash'), [error]);
   return (
-    <View style={styles.wrap} accessibilityRole="alert">
+    <View style={[styles.wrap, { backgroundColor: c.bg }]} accessibilityRole="alert">
       <Text style={[styles.title, { color: c.textHeading }]}>{vi.crash.title}</Text>
       <Text style={[styles.body, { color: c.textMuted }]}>{vi.crash.body}</Text>
       {reported && <Text style={[styles.meta, { color: c.textMuted }]}>{vi.crash.reported}</Text>}
@@ -20,7 +23,7 @@ export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
         onPress={() => void retry()}
         style={[styles.btn, { backgroundColor: c.primary }]}
       >
-        <Text style={styles.btnText}>{vi.crash.retry}</Text>
+        <Text style={[styles.btnText, { color: c.onPrimary }]}>{vi.crash.retry}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -29,7 +32,7 @@ export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
           router.replace('/');
           void retry();
         }}
-        style={[styles.btn, { backgroundColor: c.surface2 }]}
+        style={[styles.btn, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }]}
       >
         <Text style={[styles.btnText, { color: c.textHeading }]}>{vi.crash.home}</Text>
       </Pressable>
@@ -38,10 +41,10 @@ export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 24, justifyContent: 'center', gap: 14 },
+  wrap: { flex: 1, padding: 24, justifyContent: 'center', gap: 14 },
   title: { fontSize: 22, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 22 },
   meta: { fontSize: 13 },
-  btn: { minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnText: { fontSize: 16, fontWeight: '600', color: '#0E1116' },
+  btn: { minHeight: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  btnText: { fontSize: 16, fontWeight: '600' },
 });

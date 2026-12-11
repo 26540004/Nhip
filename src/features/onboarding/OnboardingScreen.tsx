@@ -10,7 +10,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -38,7 +38,7 @@ const TOTAL = STEPS.length + 1; // + sign-in
 
 export function OnboardingScreen() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { mode } = useResponsive();
   const params = useLocalSearchParams<{ step?: string; gcal?: string }>();
   const step: Step = (STEPS as readonly string[]).includes(params.step ?? '') ? (params.step as Step) : 'google';
@@ -141,6 +141,7 @@ function Title({ title, body }: { title: string; body: string }) {
 }
 
 function GoogleStep({ gcal }: { gcal?: string }) {
+  const { colors } = useTheme();
   const qc = useQueryClient();
   const { session } = useSession();
   const { conn, connected, syncNow } = useSync();
@@ -197,7 +198,7 @@ function GoogleStep({ gcal }: { gcal?: string }) {
           </AppText>
         ) : connected && conn?.google_email ? (
           <View style={styles.inline}>
-            <Ionicons name="checkmark-circle" size={22} color="#3DD68C" />
+            <Ionicons name="checkmark-circle" size={22} color={colors.success} />
             <AppText variant="body" tone="heading">
               {vi.onboarding.google.connected(conn.google_email)}
             </AppText>
@@ -209,7 +210,7 @@ function GoogleStep({ gcal }: { gcal?: string }) {
             </AppText>
             <Button
               label={vi.onboarding.google.connect}
-              icon={<Ionicons name="logo-google" size={16} color="#0E1116" />}
+              icon={<Ionicons name="logo-google" size={16} color={colors.onPrimary} />}
               loading={busy}
               onPress={() => void connect()}
             />
@@ -288,6 +289,7 @@ function TimetableStep() {
 }
 
 function NotificationsStep() {
+  const { colors } = useTheme();
   const [perm, setPerm] = useState<PermissionState>('unsupported');
   useEffect(() => {
     void getPermission().then(setPerm);
@@ -306,7 +308,7 @@ function NotificationsStep() {
           </AppText>
         ) : perm === 'granted' ? (
           <View style={styles.inline}>
-            <Ionicons name="checkmark-circle" size={22} color="#3DD68C" />
+            <Ionicons name="checkmark-circle" size={22} color={colors.success} />
             <AppText variant="body" tone="heading">
               {vi.onboarding.notifications.enabled}
             </AppText>
@@ -318,7 +320,7 @@ function NotificationsStep() {
         ) : (
           <Button
             label={vi.onboarding.notifications.enable}
-            icon={<Ionicons name="notifications" size={16} color="#0E1116" />}
+            icon={<Ionicons name="notifications" size={16} color={colors.onPrimary} />}
             onPress={() => void requestPermission().then(setPerm)}
           />
         )}

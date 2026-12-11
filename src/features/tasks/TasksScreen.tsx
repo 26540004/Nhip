@@ -8,9 +8,10 @@ import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { Chip } from '../../components/Chip';
+import { PriorityMark } from '../../components/PriorityMark';
 import { EmptyState } from '../../components/EmptyState';
 import { HeaderIconButton } from '../../components/HeaderIconButton';
 import { QueryState } from '../../components/QueryState';
@@ -27,12 +28,13 @@ import { useUiStore } from '../../stores/ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { spacing } from '../../theme/tokens';
 import { TaskDetail } from './TaskDetail';
+import { onTaskToggled } from '../mascot/events';
 
 type Row = { type: 'header'; key: TaskGroupKey; count: number } | { type: 'task'; task: Task };
 
 export function TasksScreen() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const { mode } = useResponsive();
   const now = useNow();
   const space = useUiStore((s) => s.spaceFilter.tasks);
@@ -95,7 +97,13 @@ export function TasksScreen() {
             onPress={() => setSort(sort === 'deadline' ? 'priority' : 'deadline')}
           />
           {([1, 2, 3] as const).map((p) => (
-            <Chip key={p} label={vi.priority[p]} selected={priority === p} onPress={() => setPriority(priority === p ? null : p)} />
+            <Chip
+              key={p}
+              label={vi.priority[p]}
+              leading={<PriorityMark priority={p} />}
+              selected={priority === p}
+              onPress={() => setPriority(priority === p ? null : p)}
+            />
           ))}
           <Chip label={vi.tasks.filterAllCollections} selected={collectionId == null} onPress={() => setCollectionId(null)} />
           {colOptions.map((c) => (
@@ -129,7 +137,7 @@ export function TasksScreen() {
                   onPress={() => setShowDone((v) => !v)}
                   style={styles.groupHeader}
                 >
-                  <AppText variant="secondary" tone={item.key === 'overdue' ? 'danger' : 'muted'} style={styles.groupTitle}>
+                  <AppText variant="secondary" weight="semibold" tone={item.key === 'overdue' ? 'danger' : 'muted'}>
                     {`${vi.tasks.groups[item.key]} · ${item.count}`}
                   </AppText>
                   {item.key === 'done' && <Ionicons name={showDone ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />}
@@ -142,7 +150,10 @@ export function TasksScreen() {
                   now={now}
                   selected={split && selected === item.task.id}
                   onPress={() => open(item.task.id)}
-                  onToggle={(done) => update.mutate({ id: item.task.id, patch: completionPatch(done) })}
+                  onToggle={(done) => {
+                    update.mutate({ id: item.task.id, patch: completionPatch(done) });
+                    onTaskToggled(done);
+                  }}
                 />
               )
             }
@@ -189,5 +200,4 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
     minHeight: 36,
   },
-  groupTitle: { fontFamily: 'Inter_600SemiBold' },
 });

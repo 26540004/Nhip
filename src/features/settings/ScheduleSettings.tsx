@@ -127,7 +127,7 @@ export function StudyWindowsScreen() {
                     onPress={() => add(d)}
                     style={styles.icon}
                   >
-                    <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
+                    <Ionicons name="add-circle-outline" size={22} color={colors.primaryText} />
                   </Pressable>
                 </View>
                 {list.length === 0 ? (

@@ -66,9 +66,9 @@ export function HabitsScreen() {
             value={b?.learningEnabled ?? true}
             disabled={!b}
             onValueChange={(v) => saveSettings.mutate({ learning_enabled: v })}
-            trackColor={{ true: colors.primary, false: colors.surface2 }}
-            thumbColor={colors.textHeading}
-            {...({ activeThumbColor: colors.textHeading } as object)}
+            trackColor={{ true: colors.primary, false: colors.inputBorder }}
+            thumbColor="#FFFFFF"
+            {...({ activeThumbColor: '#FFFFFF' } as object)}
           />
         </View>
         <AppText variant="secondary" tone="muted">

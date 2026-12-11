@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing, touchTarget } from '../theme/tokens';
-import { type as typeScale } from '../theme/typography';
+import { textStyle } from '../theme/typography';
 import { AppText } from './AppText';
+import { noOutline } from '../theme/web';
 
 export function TextField({
   label,
@@ -13,7 +14,7 @@ export function TextField({
   multiline,
   ...rest
 }: TextInputProps & { label?: string; hint?: string; error?: string | null }) {
-  const { colors } = useTheme();
+  const { colors, fonts } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
@@ -24,16 +25,16 @@ export function TextField({
       )}
       <TextInput
         placeholderTextColor={colors.textMuted}
-        selectionColor={colors.primary}
+        selectionColor={colors.primaryText}
         accessibilityLabel={label ?? rest.placeholder}
         multiline={multiline}
         style={[
-          typeScale.body,
+          textStyle('body', fonts),
           styles.input,
           {
             color: colors.textHeading,
-            backgroundColor: colors.surface2,
-            borderColor: error ? colors.danger : focused ? colors.primary : colors.border,
+            backgroundColor: colors.inputBg,
+            borderColor: error ? colors.danger : focused ? colors.primaryText : colors.inputBorder,
           },
           multiline && styles.multiline,
           style,
@@ -64,7 +65,7 @@ export function TextField({
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
   input: {
-    outlineWidth: 0,
+    ...noOutline,
     minHeight: touchTarget,
     borderRadius: radius.input,
     borderWidth: 1,

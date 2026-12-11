@@ -5,7 +5,7 @@ import type { Interval } from '../lib/time/intervals';
 import { formatTimeRange } from '../lib/time/format';
 import { APP_TZ, type DateKey, MINUTE, localToInstant } from '../lib/time/tz';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing } from '../theme/tokens';
+import { alpha, radius, spacing } from '../theme/tokens';
 import { AppText } from './AppText';
 
 export const TIMELINE_START_HOUR = 6;
@@ -91,7 +91,7 @@ export function DayTimeline({
                 it.kind === 'external'
                   ? { bar: colors.external, fill: colors.externalSoft }
                   : it.kind === 'class' || it.space === 'study'
-                    ? { bar: colors.study, fill: it.kind === 'class' ? 'rgba(63,182,255,0.28)' : colors.studySoft }
+                    ? { bar: colors.study, fill: it.kind === 'class' ? alpha(colors.study, 0.28) : colors.studySoft }
                     : { bar: colors.work, fill: colors.workSoft };
               const top = y(it.start);
               const h = Math.max(24, y(it.end) - top);
@@ -109,15 +109,15 @@ export function DayTimeline({
                       top,
                       height: h,
                       backgroundColor: it.proposed ? colors.primarySoft : tone.fill,
-                      borderLeftColor: it.proposed ? colors.primary : tone.bar,
+                      borderLeftColor: it.proposed ? colors.primaryText : tone.bar,
                     },
-                    it.proposed && { borderStyle: 'dashed', borderWidth: 1, borderColor: colors.primary },
+                    it.proposed && { borderStyle: 'dashed', borderWidth: 1, borderColor: colors.primaryText },
                   ]}
                 >
                   <View style={styles.blockRow}>
                     {it.kind === 'class' && (
                       <View style={[styles.tag, { backgroundColor: colors.study }]}>
-                        <AppText variant="meta" style={{ color: '#0E1116' }}>
+                        <AppText variant="meta" style={{ color: colors.onAccent }}>
                           {vi.today.classTag}
                         </AppText>
                       </View>
@@ -137,8 +137,8 @@ export function DayTimeline({
 
           {nowVisible && (
             <View pointerEvents="none" style={[styles.now, { top: y(now) }]}>
-              <View style={[styles.nowDot, { backgroundColor: colors.primary }]} />
-              <View style={[styles.nowLine, { backgroundColor: colors.primary }]} />
+              <View style={[styles.nowDot, { backgroundColor: colors.primaryText }]} />
+              <View style={[styles.nowLine, { backgroundColor: colors.primaryText }]} />
             </View>
           )}
         </View>

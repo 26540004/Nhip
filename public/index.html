@@ -7,7 +7,7 @@
     <title>%WEB_TITLE%</title>
     <!-- Installable web app (PWA): Chrome/Edge show "Cài đặt", Safari "Thêm vào Màn hình chính". -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#0E1116" />
+    <meta name="theme-color" content="#0A0C1D" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -30,7 +30,21 @@
         height: 100%;
         flex: 1;
       }
+      /* First paint in the saved theme's colour (Neow by default) — no flash before JS. */
+      html,
+      body {
+        background-color: #0a0c1d;
+      }
     </style>
+    <script>
+      try {
+        var saved = JSON.parse(localStorage.getItem('nhip-prefs-v1') || '{}');
+        if (saved.state && saved.state.theme === 'meiow') {
+          document.documentElement.style.backgroundColor = '#FFF4F1';
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#FFF4F1');
+        }
+      } catch (e) {}
+    </script>
   </head>
 
   <body>

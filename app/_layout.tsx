@@ -1,14 +1,9 @@
-// Import only the weights we use (the package index pulls in all 18 font files).
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { useFonts } from 'expo-font';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { DarkTheme, router, SplashScreen, Stack, ThemeProvider as NavThemeProvider, usePathname } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, SplashScreen, Stack, ThemeProvider as NavThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { RecorderHost } from '../src/features/record/RecorderHost';
 import { useUploadWorker } from '../src/lib/media/useUploadWorker';
@@ -17,33 +12,25 @@ import { ConfirmHost } from '../src/components/ConfirmHost';
 import { ToastHost } from '../src/components/Toast';
 import { SetupRequired } from '../src/features/auth/SetupRequired';
 import { startSessionListener, useSession } from '../src/features/auth/session';
+import { MascotHost } from '../src/features/mascot/MascotHost';
 import { QuickAddSheet } from '../src/features/quick-add/QuickAddSheet';
 import { useKeyboardShortcuts } from '../src/hooks/useKeyboardShortcuts';
 import { useNotifications } from '../src/hooks/useNotifications';
 import { useAutoSync } from '../src/hooks/useSync';
 import { useSettings } from '../src/lib/api/queries';
 import { useAdminReporter } from '../src/lib/errors/useAdmin';
+import { warmServiceWorker } from '../src/lib/web/serviceWorker';
 import { CrashScreen } from '../src/features/settings/CrashScreen';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { QUERY_CACHE_BUSTER, queryClient, queryPersister } from '../src/lib/api/queryClient';
 import { isSupabaseConfigured } from '../src/lib/api/supabase';
-import { ThemeProvider } from '../src/theme/ThemeProvider';
-import { darkColors } from '../src/theme/tokens';
+import { usePrefsHydrated, usePrefsStore } from '../src/stores/prefs';
+import { BODY_FONTS, useDisplayFont } from '../src/theme/fonts';
+import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 
 void SplashScreen.preventAutoHideAsync();
 startSessionListener();
-
-const navTheme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: darkColors.bg,
-    card: darkColors.surface,
-    border: darkColors.border,
-    text: darkColors.textHeading,
-    primary: darkColors.primary,
-  },
-};
+warmServiceWorker();
 
 /** Last resort when a screen crashes: report it (admin only) and offer a retry. */
 export function ErrorBoundary(props: ErrorBoundaryProps) {
@@ -51,32 +38,62 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const [fontsLoaded, fontError] = useFonts(BODY_FONTS);
   const { session, ready } = useSession();
+  const hydrated = usePrefsHydrated();
+  const themeName = usePrefsStore((s) => s.theme);
+  // First frame waits for the saved theme and its title face (or its failure): no flashing.
+  const display = useDisplayFont(hydrated ? themeName : null);
   useKeyboardShortcuts();
 
-  const loaded = (fontsLoaded || Boolean(fontError)) && ready;
+  const loaded = (fontsLoaded || Boolean(fontError)) && ready && hydrated && display.done;
+  // Only the first frame waits: a later theme switch must not unmount the app while the new
+  // title face downloads (titles use the bold body face meanwhile).
+  const [booted, setBooted] = useState(false);
+  if (loaded && !booted) setBooted(true);
   useEffect(() => {
-    if (loaded) void SplashScreen.hideAsync();
-  }, [loaded]);
-  if (!loaded) return null;
+    if (booted) void SplashScreen.hideAsync();
+  }, [booted]);
+  if (!booted && !loaded) return null;
 
-  const signedIn = Boolean(session);
+  return (
+    <ThemeProvider>
+      <AppShell signedIn={Boolean(session)} />
+    </ThemeProvider>
+  );
+}
+
+function AppShell({ signedIn }: { signedIn: boolean }) {
+  const { colors } = useTheme();
+  const navTheme = useMemo(() => {
+    const base = colors.scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: colors.bg,
+        card: colors.surface,
+        border: colors.border,
+        text: colors.textHeading,
+        primary: colors.primaryText,
+      },
+    };
+  }, [colors]);
+  useWebChrome(colors.bg);
+  const statusBar = colors.scheme === 'dark' ? 'light' : 'dark';
 
   // Build without Supabase env vars: explain what to configure instead of a broken app.
   if (!isSupabaseConfigured) {
     return (
       <SafeAreaProvider>
-        <ThemeProvider>
-          <StatusBar style="light" />
-          <SetupRequired />
-        </ThemeProvider>
+        <StatusBar style={statusBar} />
+        <SetupRequired />
       </SafeAreaProvider>
     );
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: darkColors.bg }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <PersistQueryClientProvider
           client={queryClient}
@@ -89,21 +106,36 @@ export default function RootLayout() {
           // Replay writes made offline (or before the app was closed).
           onSuccess={() => void queryClient.resumePausedMutations().then(() => queryClient.invalidateQueries())}
         >
-          <ThemeProvider>
-            <NavThemeProvider value={navTheme}>
-              <StatusBar style="light" />
-              <AppNavigator signedIn={signedIn} />
-              {signedIn && <QuickAddSheet />}
-              {signedIn && <AutoSync />}
-              {signedIn && <RecorderHost />}
-              <ConfirmHost />
-              <ToastHost />
-            </NavThemeProvider>
-          </ThemeProvider>
+          <NavThemeProvider value={navTheme}>
+            <StatusBar style={statusBar} />
+            <AppNavigator signedIn={signedIn} />
+            {signedIn && <QuickAddSheet />}
+            {signedIn && <AutoSync />}
+            {signedIn && <RecorderHost />}
+            {signedIn && <MascotHost />}
+            <ConfirmHost />
+            <ToastHost />
+          </NavThemeProvider>
         </PersistQueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** Web: page background and the browser's toolbar colour follow the theme. */
+function useWebChrome(bg: string) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', bg);
+  }, [bg]);
 }
 
 /**
@@ -112,6 +144,7 @@ export default function RootLayout() {
  * onboarding screens stay reachable afterwards ("Xem lại hướng dẫn bắt đầu").
  */
 function AppNavigator({ signedIn }: { signedIn: boolean }) {
+  const { colors } = useTheme();
   const settings = useSettings({ enabled: signedIn });
   const profile = settings.data?.profile;
   const needsOnboarding = signedIn && profile != null && !profile.onboarding_completed_at;
@@ -123,9 +156,9 @@ function AppNavigator({ signedIn }: { signedIn: boolean }) {
       router.replace({ pathname: '/onboarding/[step]', params: { step: 'google' } });
   }, [needsOnboarding, pathname]);
   // First sign-in without cached settings: wait briefly instead of flashing Today.
-  if (signedIn && !settings.data && settings.isLoading) return <View style={{ flex: 1, backgroundColor: darkColors.bg }} />;
+  if (signedIn && !settings.data && settings.isLoading) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: darkColors.bg } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
@@ -137,6 +170,7 @@ function AppNavigator({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen name="note/[id]" />
         <Stack.Screen name="search" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings/index" />
+        <Stack.Screen name="settings/appearance" />
         <Stack.Screen name="settings/collections" />
         <Stack.Screen name="settings/google" />
         <Stack.Screen name="settings/reminders" />

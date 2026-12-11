@@ -30,5 +30,9 @@ Read `AGENTS.md` (Expo rules) and the README section "Cấu trúc" first. Keep t
   `insert(rows, { defaultToNull: false })`.
 - **UI text is Vietnamese** and lives in `src/i18n/vi.ts`. Controls need accessibility labels;
   layouts must work from 320 px wide to desktop.
+- **Two themes** (Neow dark, Meiow light) switch at runtime: take colours, fonts and effects from
+  `useTheme()` (`src/theme/tokens.ts`); never hardcode a colour or font name. Text in the primary
+  colour uses `primaryText` (fills use `primary`). Keep the web's bottom-right corner free (hosting
+  badge): bottom-anchored UI uses `useInsets()`.
 - Shared pure code in `supabase/functions/_shared` imports with `.ts` extensions (Deno + Jest).
 - Don't touch `.github/workflows/*` or deployment config in a bug-fix PR unless the bug is there.

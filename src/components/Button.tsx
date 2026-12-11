@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing, touchTarget } from '../theme/tokens';
+import { spacing, touchTarget } from '../theme/tokens';
 import { AppText } from './AppText';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ai';
@@ -16,18 +16,32 @@ export interface ButtonProps extends Omit<PressableProps, 'children'> {
   loading?: boolean;
   /** Light haptic on press (iOS). */
   haptic?: boolean;
+  /** 48 px tall instead of 44 (the main action of a card or sheet). */
+  large?: boolean;
 }
 
-export function Button({ label, variant = 'primary', icon, loading, disabled, haptic = true, onPress, style, ...rest }: ButtonProps) {
-  const { colors } = useTheme();
+export function Button({
+  label,
+  variant = 'primary',
+  icon,
+  loading,
+  disabled,
+  haptic = true,
+  large,
+  onPress,
+  style,
+  ...rest
+}: ButtonProps) {
+  const { colors, effects, fonts, radius } = useTheme();
+  const filled = variant === 'primary' || variant === 'ai';
   const bg: Record<ButtonVariant, string> = {
     primary: colors.primary,
     ai: colors.primary,
-    secondary: colors.surface2,
+    secondary: colors.surface,
     ghost: 'transparent',
     danger: colors.danger,
   };
-  const fg = variant === 'secondary' || variant === 'ghost' ? colors.textHeading : '#0E1116';
+  const fg = filled ? colors.onPrimary : variant === 'danger' ? colors.onDanger : colors.textBody;
   const isDisabled = disabled || loading;
 
   return (
@@ -42,10 +56,11 @@ export function Button({ label, variant = 'primary', icon, loading, disabled, ha
       }}
       style={(state) => [
         styles.base,
-        { backgroundColor: bg[variant], opacity: isDisabled ? 0.5 : state.pressed ? 0.85 : 1 },
-        variant === 'secondary' && { borderWidth: 1, borderColor: colors.border },
-        // The single allowed glow: the primary "✦ AI xếp lịch" action.
-        variant === 'ai' && styles.aiGlow,
+        { backgroundColor: bg[variant], borderRadius: radius.button, opacity: isDisabled ? 0.5 : state.pressed ? 0.85 : 1 },
+        large && styles.large,
+        variant === 'secondary' && { borderWidth: 1, borderColor: colors.inputBorder },
+        // Depth only on the filled main action (neon glow in Neow, pressed edge in Meiow).
+        filled && !isDisabled && effects.primaryButton,
         typeof style === 'function' ? style(state) : style,
       ]}
       {...rest}
@@ -55,7 +70,7 @@ export function Button({ label, variant = 'primary', icon, loading, disabled, ha
       ) : (
         <View style={styles.row}>
           {typeof icon === 'string' ? <Ionicons name={icon as React.ComponentProps<typeof Ionicons>['name']} size={18} color={fg} /> : icon}
-          <AppText variant="body" style={{ color: fg, fontFamily: 'Inter_600SemiBold' }}>
+          <AppText variant="body" style={{ color: fg, fontFamily: filled ? fonts.semibold : fonts.medium }}>
             {label}
           </AppText>
         </View>
@@ -67,17 +82,10 @@ export function Button({ label, variant = 'primary', icon, loading, disabled, ha
 const styles = StyleSheet.create({
   base: {
     minHeight: touchTarget,
-    borderRadius: radius.button,
     paddingHorizontal: spacing.lg,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  large: { minHeight: 48, paddingHorizontal: spacing.xl },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  aiGlow: {
-    shadowColor: '#8B7CFF',
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
-  },
 });

@@ -91,7 +91,7 @@ export function SplitTaskSheet({
           </AppText>
         ) : !steps ? (
           <View style={[styles.working, { backgroundColor: colors.primarySoft }]} accessibilityLiveRegion="polite">
-            <Ionicons name="sparkles" size={18} color={colors.primary} />
+            <Ionicons name="sparkles" size={18} color={colors.primaryText} />
             <AppText variant="body" tone="primary">
               {vi.split.working}
             </AppText>

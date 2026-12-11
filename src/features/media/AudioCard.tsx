@@ -71,7 +71,7 @@ export function AudioCard({
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.row}>
-        <Ionicons name="mic" size={18} color={colors.primary} />
+        <Ionicons name="mic" size={18} color={colors.primaryText} />
         <AppText variant="body" tone="heading" style={styles.flex} numberOfLines={1}>
           {attachment.title || vi.media.recordings}
         </AppText>
@@ -141,7 +141,7 @@ function Player({
           disabled={noFiles}
           style={[styles.play, { backgroundColor: colors.primary, opacity: noFiles ? 0.4 : 1 }]}
         >
-          <Ionicons name={p.playing ? 'pause' : 'play'} size={22} color="#0E1116" />
+          <Ionicons name={p.playing ? 'pause' : 'play'} size={22} color={colors.onPrimary} />
         </Pressable>
         <Pressable
           accessibilityRole="adjustable"
@@ -376,7 +376,7 @@ function TranscriptPanel({
       {status === 'processing' && (
         <View style={styles.gapSm} accessibilityLiveRegion="polite">
           <View style={styles.row}>
-            <Ionicons name="sparkles" size={16} color={colors.primary} />
+            <Ionicons name="sparkles" size={16} color={colors.primaryText} />
             <AppText variant="secondary" tone="heading" style={styles.flex}>
               {meta.recording === 'recording'
                 ? vi.transcript.waitingRecording
@@ -512,7 +512,7 @@ export function SummaryView({
           </AppText>
           {summary.key_terms.map((k, i) => (
             <AppText key={i} variant="secondary" tone="body">
-              <AppText variant="secondary" tone="heading" style={styles.bold}>
+              <AppText variant="secondary" tone="heading" weight="semibold">
                 {k.term}
               </AppText>
               {k.explanation ? ` — ${k.explanation}` : ''}

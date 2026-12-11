@@ -8,7 +8,7 @@ import { useAudioRecorder } from 'expo-audio';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { vi } from '../../i18n/vi';
 import { formatDuration } from '../../lib/media/recording';
@@ -35,7 +35,7 @@ export function RecorderHost() {
 
 function RecordingPill() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const pathname = usePathname();
   const status = useRecorderStore((s) => s.session?.status);
   const elapsed = useRecorderStore(elapsedSec);
