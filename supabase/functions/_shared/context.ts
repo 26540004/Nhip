@@ -3,7 +3,7 @@
  * Secrets come from `supabase secrets set` and never reach the client bundle.
  */
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { type AIProvider, GeminiProvider, GroqProvider } from './ai-provider.ts';
+import { type AIProvider, GeminiProvider, geminiModels, GroqProvider } from './ai-provider.ts';
 import { WhisperTranscriber } from './transcribe-core.ts';
 
 export function env(name: string): string | undefined {
@@ -40,18 +40,24 @@ export async function getUser(req: Request): Promise<{ user: User; db: SupabaseC
   return { user: data.user, db };
 }
 
-/** True when the request carries the service role key (pg_cron jobs). */
-export function isServiceCall(req: Request): boolean {
+/**
+ * True for scheduled jobs (pg_cron): either the service role key, or the random cron token
+ * kept in Vault (`x-nhip-cron`, checked by the database — the key never has to be copied).
+ */
+export async function isServiceCall(req: Request): Promise<boolean> {
   const key = env('SUPABASE_SERVICE_ROLE_KEY');
-  return Boolean(key) && req.headers.get('Authorization') === `Bearer ${key}`;
+  if (key && req.headers.get('Authorization') === `Bearer ${key}`) return true;
+  const token = req.headers.get('x-nhip-cron');
+  if (!token || token.length < 32) return false;
+  const { data, error } = await serviceClient().rpc('check_cron_token', { p_token: token });
+  return !error && data === true;
 }
 
-/** Gemini first, Groq second; model ids only from env. */
+/** Gemini first (one entry per model), Groq second. */
 export function aiProviders(): AIProvider[] {
   const list: AIProvider[] = [];
   const gKey = env('GEMINI_API_KEY');
-  const gModel = env('GEMINI_MODEL');
-  if (gKey && gModel) list.push(new GeminiProvider(gKey, gModel, fetch, env('GEMINI_BASE_URL')));
+  if (gKey) for (const m of geminiModels(env('GEMINI_MODEL'))) list.push(new GeminiProvider(gKey, m, fetch, env('GEMINI_BASE_URL')));
   const qKey = env('GROQ_API_KEY');
   const qModel = env('GROQ_MODEL');
   if (qKey && qModel) list.push(new GroqProvider(qKey, qModel, fetch, env('GROQ_BASE_URL')));

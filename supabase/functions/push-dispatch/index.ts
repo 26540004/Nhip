@@ -27,7 +27,7 @@ const FN = 'push-dispatch';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (!isServiceCall(req)) return errorResponse('unauthorized', 401);
+  if (!(await isServiceCall(req))) return errorResponse('unauthorized', 401);
 
   const db = serviceClient();
   const now = Date.now();

@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return errorResponse('bad_request', 405);
 
-  if (isServiceCall(req)) {
+  if (await isServiceCall(req)) {
     const db = serviceClient();
     const { data } = await db
       .from('google_connections')

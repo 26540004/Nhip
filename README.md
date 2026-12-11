@@ -336,11 +336,12 @@ cd scripts/db-check && npm install && npm run check   # migrations + RLS trên P
    npx supabase db push       # áp dụng toàn bộ migrations
    ```
 3. Bật extension (Dashboard → Database → Extensions): `pg_cron`, `pg_net`, `unaccent` (migrations tự bật nếu có quyền).
-4. Lưu 2 secret cho cron vào Vault (SQL Editor):
+4. Lưu 2 giá trị **công khai** cho cron vào Vault (SQL Editor):
    ```sql
    select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
-   select vault.create_secret('<service-role-key>', 'service_role_key');
+   select vault.create_secret('<anon key dạng JWT, Project Settings → API Keys → Legacy>', 'anon_key');
    ```
+   Migration 013 tự tạo một mã ngẫu nhiên `cron_token` ngay trong Vault: cron gửi mã đó kèm anon key, hàm kiểm tra bằng `check_cron_token` — không phải chép `service_role` key đi đâu cả. (Nếu Vault đã có `service_role_key` theo cách cũ thì cron dùng key đó.)
    Cron gọi `gcal-sync` mỗi 15 phút, `push-dispatch` mỗi 5 phút và `transcribe-audio` mỗi phút (chỉ khi còn đoạn ghi âm chờ xử lý). Trước khi các function đó được deploy lời gọi chỉ trả 404 và bị bỏ qua.
 5. Auth → URL Configuration → Redirect URLs: thêm `nhip://auth/callback` (iPhone) và địa chỉ web của bạn (vd. `https://nhip.example.com`, `http://localhost:8081`).
 6. Auth → Providers:
@@ -364,7 +365,7 @@ cd scripts/db-check && npm install && npm run check   # migrations + RLS trên P
    npx supabase functions deploy learn-style
    npx supabase functions deploy report-error
    ```
-   Lấy key Gemini miễn phí tại aistudio.google.com, key Groq tại console.groq.com. Đặt `GEMINI_MODEL` là model Flash miễn phí mới nhất đang có trong AI Studio (cần nhận âm thanh); `GROQ_MODEL` là một model chat hỗ trợ JSON mode; `GROQ_STT_MODEL` là model Whisper của Groq (dự phòng phiên âm, bỏ trống = không dự phòng).
+   Lấy key Gemini miễn phí tại aistudio.google.com, key Groq tại console.groq.com. `GEMINI_MODEL` có thể bỏ trống: hàm dùng lần lượt các model Flash miễn phí trong `DEFAULT_GEMINI_MODELS` (`_shared/ai-provider.ts`); model không tồn tại hoặc hết lượt miễn phí trong ngày thì tự chuyển model kế. Muốn chọn khác thì ghi một hoặc nhiều id, cách nhau dấu phẩy (model phải nhận được âm thanh). `GROQ_MODEL` là một model chat hỗ trợ JSON mode; `GROQ_STT_MODEL` là model Whisper của Groq (dự phòng phiên âm, bỏ trống = không dự phòng).
 
 Bucket lưu trữ `attachments` được tạo ở chế độ **private**; file nằm dưới `<user_id>/…` và chỉ đọc qua signed URL.
 

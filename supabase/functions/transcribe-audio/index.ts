@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
   }
   const svc = serviceClient();
 
-  if (isServiceCall(req)) {
+  if (await isServiceCall(req)) {
     const work = async () => {
       const n = await drain(svc, null);
       // Recordings whose last segment finished before the app saved "recording: done".

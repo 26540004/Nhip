@@ -50,6 +50,30 @@ function isRetryableStatus(status: number): boolean {
 
 type FetchFn = typeof fetch;
 
+/** Gemini free-tier models, best first. A missing model or a used-up daily quota moves on to the next. */
+export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+
+/** GEMINI_MODEL may list several ids, comma-separated; unset → the defaults above. */
+export function geminiModels(value: string | undefined): string[] {
+  const list = (value ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length ? list : DEFAULT_GEMINI_MODELS;
+}
+
+/** Extra output tokens allowed for the model's (low) thinking. */
+export const THINKING_HEADROOM = 2048;
+
+/**
+ * Gemini 3.x models think by default (medium/high on Flash). Extraction and planning here are
+ * short structured tasks: ask for low thinking (faster, cheaper on the free quota). Older
+ * models use a different field, so nothing is sent for them.
+ */
+export function geminiThinking(model: string): { thinkingLevel: 'low' } | null {
+  return /^gemini-([3-9]|\d{2,})/.test(model) ? { thinkingLevel: 'low' } : null;
+}
+
 export class GeminiProvider implements AIProvider {
   readonly name = 'gemini';
   readonly supportsAudio = true;
@@ -63,6 +87,7 @@ export class GeminiProvider implements AIProvider {
 
   async generateJson(req: AIRequest, signal: AbortSignal): Promise<AIResponse> {
     const url = `${this.baseUrl}/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
+    const thinking = geminiThinking(this.model);
     const parts: unknown[] = [{ text: req.user }];
     if (req.audio) parts.push({ inline_data: { mime_type: req.audio.mimeType, data: req.audio.base64 } });
     const res = await this.fetchFn(url, {
@@ -75,7 +100,9 @@ export class GeminiProvider implements AIProvider {
         generationConfig: {
           responseMimeType: 'application/json',
           temperature: req.temperature ?? 0.2,
-          maxOutputTokens: req.maxOutputTokens ?? 2048,
+          // Thought tokens count toward the cap: leave room so the JSON is never cut off.
+          maxOutputTokens: (req.maxOutputTokens ?? 2048) + (thinking ? THINKING_HEADROOM : 0),
+          ...(thinking ? { thinkingConfig: thinking } : null),
         },
       }),
     });
@@ -157,7 +184,7 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
       const started = Date.now();
       try {
         const res = await provider.generateJson(req, controller.signal);
-        opts.log?.({ event: 'ai_ok', provider: provider.name, attempt, ms: Date.now() - started });
+        opts.log?.({ event: 'ai_ok', provider: provider.name, model: provider.model, attempt, ms: Date.now() - started });
         return res;
       } catch (e) {
         const aborted = controller.signal.aborted;
@@ -166,7 +193,14 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
             ? e
             : new AIError(aborted ? `${provider.name} timeout` : `${provider.name} network error`, null, true, provider.name);
         lastError = err;
-        opts.log?.({ event: 'ai_error', provider: provider.name, attempt, status: err.status, retryable: err.retryable });
+        opts.log?.({
+          event: 'ai_error',
+          provider: provider.name,
+          model: provider.model,
+          attempt,
+          status: err.status,
+          retryable: err.retryable,
+        });
         if (!err.retryable) break; // try next provider
         if (attempt < retries) await sleep(base * 2 ** attempt + Math.floor(Math.random() * 100));
       } finally {

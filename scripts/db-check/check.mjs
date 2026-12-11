@@ -36,9 +36,9 @@ create schema cron; create table cron.job (jobname text primary key, schedule te
 create function cron.schedule(a text, b text, c text) returns bigint language sql as $$
   insert into cron.job values (a, b, c) on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command;
   select 1::bigint $$;
-create schema extensions; create schema net; create table net.calls (url text, body jsonb);
+create schema extensions; create schema net; create table net.calls (url text, body jsonb, headers jsonb);
 create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language sql as $$
-  insert into net.calls values (url, body); select 1::bigint $$;
+  insert into net.calls values (url, body, headers); select 1::bigint $$;
 create role supabase_auth_admin nologin; grant usage on schema auth to supabase_auth_admin; grant insert on auth.users to supabase_auth_admin;
 grant usage on schema public to authenticated, anon, service_role;
 -- Same as a new hosted project: the API roles get no read/write rights on new tables by default.
@@ -119,9 +119,9 @@ if (!process.exitCode) {
   await q(`select store_google_refresh_token($1, 'tok-1')`, [A]);
   await q(`select store_google_refresh_token($1, 'tok-2')`, [A]);
   check((await q('select read_google_refresh_token($1) t', [A]))[0].t === 'tok-2', 'refresh token stored/rotated in vault');
-  check((await q('select count(*)::int n from vault.secrets'))[0].n === 1, 'single vault secret per user');
+  check((await q(`select count(*)::int n from vault.secrets where name like 'google_refresh_%'`))[0].n === 1, 'single vault secret per user');
   await q('select delete_google_refresh_token($1)', [A]);
-  check((await q('select count(*)::int n from vault.secrets'))[0].n === 0, 'disconnect deletes vault secret');
+  check((await q(`select count(*)::int n from vault.secrets where name like 'google_refresh_%'`))[0].n === 0, 'disconnect deletes vault secret');
 
   // Habit profile (migration 006)
   await as(A, async () => {
@@ -159,6 +159,27 @@ if (!process.exitCode) {
   await c.query('begin'); await c.query('set local role anon');
   check(await fails('select public.storage_usage()'), 'anon cannot read storage usage');
   await c.query('rollback');
+
+  // Cron → Edge Functions without the service_role key (migration 013): a random token in
+  // Vault, checked by the database; only the service role may ask.
+  const [{ decrypted_secret: token }] = await q(`select decrypted_secret from vault.decrypted_secrets where name = 'cron_token'`);
+  check(typeof token === 'string' && token.length >= 32, 'migration creates a long random cron token');
+  check((await q('select public.check_cron_token($1) ok', [token]))[0].ok === true, 'cron token accepted');
+  check((await q(`select public.check_cron_token('x') ok`))[0].ok === false, 'short token rejected');
+  check((await q('select public.check_cron_token($1) ok', [token.replace(/.$/, '0') === token ? token.replace(/.$/, '1') : token.replace(/.$/, '0')]))[0].ok === false, 'wrong token rejected');
+  for (const role of ['anon', 'authenticated']) {
+    await c.query('begin'); await c.query(`set local role ${role}`);
+    check(await fails('select public.check_cron_token($1)', [token]), `${role} cannot test cron tokens`);
+    await c.query('rollback');
+  }
+  check((await q(`select has_function_privilege('service_role', 'public.check_cron_token(text)', 'execute') v`))[0].v, 'service role can check cron tokens');
+  await q(`select vault.create_secret('https://example.test', 'project_url'), vault.create_secret('anon-jwt', 'anon_key')`);
+  await q('delete from net.calls');
+  await q(`select public.invoke_edge_function('push-dispatch', '{}')`);
+  const [call] = await q(`select url, headers from net.calls`);
+  check(call?.url === 'https://example.test/functions/v1/push-dispatch' && call.headers.Authorization === 'Bearer anon-jwt' && call.headers['x-nhip-cron'] === token,
+    'jobs call functions with the anon JWT + cron token when no service key is stored');
+  await q(`delete from vault.secrets where name in ('project_url', 'anon_key')`);
 
   // Expired audio is purged even when nothing waits for transcription (migration 010):
   // the transcribe job must fire for an expired recording and stay quiet otherwise.
