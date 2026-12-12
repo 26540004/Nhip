@@ -3,8 +3,9 @@
  *
  * - Primary: Google Gemini (model id from GEMINI_MODEL), fallback: Groq OpenAI-compatible
  *   endpoint (model id from GROQ_MODEL). Model ids are never hardcoded.
- * - Retries the same provider with exponential backoff on 429 / 5xx / timeout, then falls
- *   back to the next provider. Audio requests only go to providers that support audio.
+ * - Any error moves straight on to the next provider/model (separate quota, no waiting on a
+ *   busy model); the last one is retried with backoff on 429 / 5xx / timeout. Audio requests
+ *   only go to providers that support audio.
  * - No environment access here: callers pass keys/models in, so this file also runs in Jest.
  * - Never logs prompt or response content (privacy mode audits rely on this).
  */
@@ -112,10 +113,11 @@ export async function errorInfo(res: { json(): Promise<unknown> }): Promise<{ re
 type FetchFn = typeof fetch;
 
 /**
- * Gemini models on the free tier, best first (the stable models Google suggests for new
- * projects). A missing model or a used-up daily quota moves on to the next.
+ * Gemini models on the free tier, most dependable first. A missing, busy or used-up model moves
+ * on to the next. gemini-3.8-flash is last: on the free tier it often answers 503 "high demand"
+ * or not within the timeout (checked 12/12/2026), so it only helps once the others are used up.
  */
-export const DEFAULT_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+export const DEFAULT_GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 
 const MODEL_ID = /^[a-z0-9][a-z0-9.-]{1,63}$/;
 
@@ -231,7 +233,7 @@ export class GroqProvider implements AIProvider {
 
 export interface CallOptions {
   timeoutMs?: number;
-  /** Retries per provider for retryable errors (default 1). */
+  /** Retries of the last provider for retryable errors (default 1); earlier ones move on at once. */
   retries?: number;
   baseDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
@@ -250,7 +252,8 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
   if (usable.length === 0) throw new AIError('no AI provider configured', null, false, 'none');
 
   let lastError: unknown = null;
-  for (const provider of usable) {
+  for (const [i, provider] of usable.entries()) {
+    const last = i === usable.length - 1;
     for (let attempt = 0; attempt <= retries; attempt++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -275,7 +278,8 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
           ...(err.reason ? { reason: err.reason } : null),
           retryable: err.retryable,
         });
-        if (!err.retryable) break; // try next provider
+        // Another provider/model is left: try it now. Only the last one is retried.
+        if (!err.retryable || !last) break;
         if (attempt < retries) await sleep(base * 2 ** attempt + Math.floor(Math.random() * 100));
       } finally {
         clearTimeout(timer);

@@ -50,13 +50,20 @@ const ok = (name: string, obj: unknown): AIResponse => ({ text: JSON.stringify(o
 const noSleep = { sleep: async () => {}, baseDelayMs: 0 };
 
 describe('AIProvider fallback', () => {
-  it('Gemini 429 → retries once → falls back to Groq', async () => {
+  it('Gemini 429 → straight to Groq while another provider is left', async () => {
     const gemini = new FakeProvider('gemini', [new AIError('429', 429, true, 'gemini')]);
     const groq = new FakeProvider('groq', [ok('groq', { tasks: [] })]);
     const res = await callWithFallback([gemini, groq], { system: 's', user: 'u' }, noSleep);
     expect(res.provider).toBe('groq');
-    expect(gemini.calls).toBe(2); // first try + 1 retry
+    expect(gemini.calls).toBe(1); // no waiting on a busy provider
     expect(groq.calls).toBe(1);
+  });
+
+  it('the last provider gets one retry for a retryable error', async () => {
+    const only = new FakeProvider('gemini', [new AIError('503', 503, true, 'gemini'), ok('gemini', {})]);
+    const res = await callWithFallback([only], { system: 's', user: 'u' }, noSleep);
+    expect(res.provider).toBe('gemini');
+    expect(only.calls).toBe(2);
   });
 
   it('non-retryable error skips straight to the next provider', async () => {

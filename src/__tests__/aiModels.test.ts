@@ -69,13 +69,8 @@ describe('Gemini request', () => {
     const providers = THREE.map((m) => new GeminiProvider('k', m, fn));
     const res = await callWithFallback(providers, { system: 's', user: 'u' }, noSleep);
     expect(res.model).toBe('gemini-3.1-flash-lite');
-    // 404: no retry; 429: retried once before moving on.
-    expect(calls.map((c) => c.model)).toEqual([
-      'gemini-3.5-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-3.5-flash-lite',
-      'gemini-3.1-flash-lite',
-    ]);
+    // 404 and 429 both move on at once: each model has its own quota.
+    expect(calls.map((c) => c.model)).toEqual(['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
   });
 });
 
