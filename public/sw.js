@@ -10,7 +10,9 @@
 // (/_expo/static, /assets) never change content, so they are served from the cache.
 const SHELL_CACHE = 'nhip-shell-v1';
 const ASSET_CACHE = 'nhip-assets-v1';
-const KEEP = [SHELL_CACHE, ASSET_CACHE];
+const STATE_CACHE = 'nhip-state-v1';
+const KEEP = [SHELL_CACHE, ASSET_CACHE, STATE_CACHE];
+const QUIET_KEY = '/__nhip-quiet-until';
 const SHELL_URL = '/index.html';
 const NETWORK_TIMEOUT_MS = 4000;
 const MAX_ASSETS = 160;
@@ -143,9 +145,25 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(fetch(req).catch(async () => (await caches.match(req)) || Response.error()));
 });
 
-// The page lists the files it loaded before this worker took control (first visit).
+/** Pomodoro "Chặn thông báo của Nhịp": until this time (ms) reminders arrive silently. */
+async function quietUntil() {
+  try {
+    if (typeof caches === 'undefined') return 0;
+    const r = await (await caches.open(STATE_CACHE)).match(QUIET_KEY);
+    return r ? Number(await r.text()) || 0 : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  if (data.type === 'quiet') {
+    const until = Number(data.until) || 0;
+    event.waitUntil(caches.open(STATE_CACHE).then((c) => c.put(QUIET_KEY, new Response(String(until)))));
+    return;
+  }
+  // The page lists the files it loaded before this worker took control (first visit).
   if (data.type !== 'warm' || !Array.isArray(data.paths)) return;
   event.waitUntil(
     (async () => {
@@ -168,7 +186,7 @@ self.addEventListener('message', (event) => {
 function pathFrom(url) {
   if (typeof url !== 'string' || !url.startsWith('nhip://')) return '/';
   const p = '/' + url.slice('nhip://'.length).replace(/^\/+/, '');
-  return /^\/(task\/[\w-]+|note\/[\w-]+|brief|review|record|plan(\?.*)?|calendar|tasks|notes)$/.test(p) ? p : '/';
+  return /^\/(task\/[\w-]+|note\/[\w-]+|brief|review|record|plan(\?.*)?|calendar|tasks|notes|focus)$/.test(p) ? p : '/';
 }
 
 self.addEventListener('push', (event) => {
@@ -178,14 +196,18 @@ self.addEventListener('push', (event) => {
   } catch (_) {
     /* empty or non-JSON push: show a generic reminder (iOS requires showing something) */
   }
+  // A notification must always be shown (iOS/Chrome require it); during a focus session it is silent.
   event.waitUntil(
-    self.registration.showNotification(msg.title, {
-      body: msg.body,
-      tag: msg.tag,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      data: { path: pathFrom(msg.url) },
-    }),
+    quietUntil().then((until) =>
+      self.registration.showNotification(msg.title, {
+        body: msg.body,
+        tag: msg.tag,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        silent: Date.now() < until,
+        data: { path: pathFrom(msg.url) },
+      }),
+    ),
   );
 });
 

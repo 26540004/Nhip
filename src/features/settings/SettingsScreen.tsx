@@ -28,6 +28,7 @@ import { signOut, useSession } from '../auth/session';
 export function SettingsScreen() {
   const { colors, name: themeName } = useTheme();
   const mascot = usePrefsStore((st) => st.mascot);
+  const pomodoro = usePrefsStore((st) => st.pomodoro);
   const { session } = useSession();
   const settings = useSettings();
   const google = useGoogleConnection().data;
@@ -124,6 +125,12 @@ export function SettingsScreen() {
             mascot.enabled ? mascotName(mascot.names, themeName) : null,
           )}
           onPress={() => router.push('/settings/appearance')}
+        />
+        <SettingsRow
+          icon="timer-outline"
+          title={vi.pomodoroSettings.title}
+          summary={vi.pomodoroSettings.rowSummary(pomodoro.withSchedule, pomodoro.focusMin, pomodoro.shortMin)}
+          onPress={() => router.push('/settings/pomodoro')}
         />
         <SettingsRow
           icon="notifications-outline"

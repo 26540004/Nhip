@@ -44,6 +44,7 @@ import {
   upcoming,
 } from '../../lib/today/focus';
 import { mascotName, usePrefsStore } from '../../stores/prefs';
+import { usePomodoroStore } from '../pomodoro/store';
 import { useUiStore } from '../../stores/ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { spacing, touchTarget } from '../../theme/tokens';
@@ -203,7 +204,11 @@ export function TodayScreen() {
           tz={rules.tz}
           onStart={(t) => {
             update.mutate({ id: t.id, patch: { status: 'doing', completed_at: null } });
-            showToast(vi.today.focus.started);
+            // "Dùng Pomodoro với lịch": the task opens a focus session on the Pomodoro tab.
+            if (usePrefsStore.getState().pomodoro.withSchedule) {
+              usePomodoroStore.getState().startSession(t.id);
+              router.push('/focus');
+            } else showToast(vi.today.focus.started);
           }}
           onDone={(t) => complete(t, true)}
         />

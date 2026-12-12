@@ -1,13 +1,18 @@
-/** Block detail: open task · Đổi giờ (valid slots only — accessible alternative to dragging) · done · drop. */
+/**
+ * Block detail: open task · Đổi giờ (valid slots, any day from the month calendar, or an exact
+ * start on the dial — an accessible alternative to dragging; every move is validated) · done · drop.
+ */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
+import { DatePickerSheet } from '../../components/DatePickerSheet';
 import { errorMessage } from '../../components/QueryState';
 import { Sheet } from '../../components/Sheet';
 import { showToast } from '../../components/Toast';
+import { TimeField } from '../../components/TimeField';
 import { useSync } from '../../hooks/useSync';
 import { vi } from '../../i18n/vi';
 import { dropBlock } from '../../lib/api/blocks';
@@ -15,10 +20,12 @@ import { completionPatch, useUpdateTask } from '../../lib/api/mutations';
 import type { Task, TaskBlock } from '../../lib/api/types';
 import { slotOptions } from '../../lib/planning/moves';
 import { formatDayHeader, formatDurationLong, formatTimeRange } from '../../lib/time/format';
-import { addDaysToKey, dateKeyOf, localToInstant, MINUTE } from '../../lib/time/tz';
+import { addDaysToKey, dateKeyOf, hhmmOf, localToInstant, MINUTE } from '../../lib/time/tz';
 import { spacing } from '../../theme/tokens';
 import { planTaskOf, type usePlanningData } from './usePlanningData';
 import { onTaskToggled } from '../mascot/events';
+import { usePomodoroStore } from '../pomodoro/store';
+import { usePrefsStore } from '../../stores/prefs';
 
 export function BlockSheet({
   block,
@@ -40,6 +47,11 @@ export function BlockSheet({
   const [day, setDay] = useState(dateKeyOf(start, tz));
   const update = useUpdateTask();
   const { connected, syncNow } = useSync();
+  const withPomodoro = usePrefsStore((s) => s.pomodoro.withSchedule);
+  const [pickingDay, setPickingDay] = useState(false);
+  const today = dateKeyOf(planning.now, tz);
+  const nearby = [-1, 0, 1, 2].map((off) => addDaysToKey(dateKeyOf(start, tz), off)).filter((k) => k >= today);
+  const dayChips = nearby.includes(day) ? nearby : [...nearby, day];
 
   const options = useMemo(() => {
     if (!picking) return [];
@@ -74,12 +86,10 @@ export function BlockSheet({
       {picking && (
         <View style={styles.picker}>
           <View style={styles.wrap}>
-            {[-1, 0, 1, 2]
-              .map((off) => addDaysToKey(dateKeyOf(start, tz), off))
-              .filter((k) => k >= dateKeyOf(planning.now, tz))
-              .map((k) => {
-                return <Chip key={k} label={formatDayHeader(k)} selected={day === k} onPress={() => setDay(k)} />;
-              })}
+            {dayChips.map((k) => (
+              <Chip key={k} label={formatDayHeader(k)} selected={day === k} onPress={() => setDay(k)} />
+            ))}
+            <Chip icon="calendar-outline" label={vi.block.otherDay} onPress={() => setPickingDay(true)} />
           </View>
           {options.length === 0 ? (
             <AppText variant="secondary" tone="warning">
@@ -97,6 +107,28 @@ export function BlockSheet({
               ))}
             </View>
           )}
+          <View style={styles.exactRow}>
+            <AppText variant="secondary" tone="muted">
+              {vi.block.exactTime}
+            </AppText>
+            <TimeField
+              label={vi.block.exactTime}
+              value={day === dateKeyOf(start, tz) ? hhmmOf(start, tz) : null}
+              onChange={(hhmm) => void onMove(localToInstant(day, hhmm, tz))}
+              compact
+            />
+          </View>
+          <DatePickerSheet
+            visible={pickingDay}
+            value={day}
+            today={today}
+            minDate={today}
+            onClose={() => setPickingDay(false)}
+            onPick={(key) => {
+              setDay(key);
+              setPickingDay(false);
+            }}
+          />
         </View>
       )}
       <View style={styles.actions}>
@@ -108,6 +140,19 @@ export function BlockSheet({
             router.push({ pathname: '/task/[id]', params: { id: task.id } });
           }}
         />
+        {withPomodoro && task.status !== 'done' && (
+          <Button
+            label={vi.pomodoro.startFor}
+            icon="timer-outline"
+            variant="secondary"
+            onPress={() => {
+              update.mutate({ id: task.id, patch: { status: 'doing', completed_at: null } });
+              usePomodoroStore.getState().startSession(task.id);
+              onClose();
+              router.push('/focus');
+            }}
+          />
+        )}
         <Button label={vi.block.changeTime} variant={picking ? 'primary' : 'secondary'} onPress={() => setPicking((p) => !p)} />
         {task.status !== 'done' && (
           <Button
@@ -129,5 +174,6 @@ export function BlockSheet({
 const styles = StyleSheet.create({
   picker: { gap: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  exactRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   actions: { gap: spacing.sm },
 });

@@ -104,6 +104,11 @@ export function AppearanceScreen() {
                   selected={prefs.mascot.onReturn}
                   onPress={() => prefs.setMascot({ onReturn: !prefs.mascot.onReturn })}
                 />
+                <Chip
+                  label={a.whenPomodoro}
+                  selected={prefs.mascot.onPomodoro}
+                  onPress={() => prefs.setMascot({ onPomodoro: !prefs.mascot.onPomodoro })}
+                />
               </View>
             </View>
           </>

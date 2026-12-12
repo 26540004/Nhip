@@ -13,6 +13,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useInsets } from '../../hooks/useInsets';
 import { AppText } from '../../components/AppText';
 import { Chip } from '../../components/Chip';
+import { DatePickerSheet } from '../../components/DatePickerSheet';
 import { HeaderIconButton } from '../../components/HeaderIconButton';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { SpaceFilterControl } from '../../components/SpaceFilterControl';
@@ -49,6 +50,7 @@ export function CalendarScreen() {
   const [anchor, setAnchor] = useState<DateKey>(() => dateKeyOf(Date.now()));
   const [selected, setSelected] = useState<{ block: TaskBlock; task: Task } | null>(null);
   const [gridWidth, setGridWidth] = useState(0);
+  const [pickingDate, setPickingDate] = useState(false);
   const { syncNow, connected } = useSync();
   const clock = useNow();
   const collections = useCollections().data ?? [];
@@ -105,6 +107,20 @@ export function CalendarScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.sm }]}>
+      {/* Month line above the title (like Today's date line): tap → month calendar to jump to any day. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={vi.calendar.pickDate(title)}
+        onPress={() => setPickingDate(true)}
+        hitSlop={8}
+        style={({ pressed }) => [styles.monthBtn, { opacity: pressed ? 0.7 : 1 }]}
+      >
+        <Ionicons name="calendar-outline" size={15} color={colors.primaryText} />
+        <AppText variant="secondary" weight="semibold" tone="primary" numberOfLines={1} style={styles.shrink}>
+          {title}
+        </AppText>
+        <Ionicons name="chevron-down" size={14} color={colors.primaryText} />
+      </Pressable>
       <View style={styles.header}>
         <AppText variant="screenTitle" accessibilityRole="header">
           {vi.tabs.calendar}
@@ -118,9 +134,6 @@ export function CalendarScreen() {
       <View style={styles.controls}>
         <SpaceFilterControl screen="calendar" />
         <View style={styles.row}>
-          <AppText variant="secondary" tone="muted" style={styles.flex}>
-            {title}
-          </AppText>
           {(['day', 'three', 'week'] as const).map((v) => (
             <Chip key={v} label={vi.calendar.views[v]} selected={view === v} onPress={() => setView(v)} />
           ))}
@@ -276,6 +289,16 @@ export function CalendarScreen() {
         </ScrollView>
       </QueryState>
 
+      <DatePickerSheet
+        visible={pickingDate}
+        value={anchor}
+        today={dateKeyOf(clock, tz)}
+        onClose={() => setPickingDate(false)}
+        onPick={(key) => {
+          setAnchor(key);
+          setPickingDate(false);
+        }}
+      />
       {selected && (
         <BlockSheet
           block={selected.block}
@@ -409,6 +432,16 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flexShrink: 1 },
+  monthBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 28,
+    marginHorizontal: spacing.lg,
+    maxWidth: '100%',
+  },
   header: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,

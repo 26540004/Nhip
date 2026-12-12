@@ -9,11 +9,13 @@ import { resolveDeadline } from '../../supabase/functions/_shared/vi-parse.ts';
 import { vi } from '../i18n/vi';
 import type { Collection, Priority, Space } from '../lib/api/types';
 import { formatDurationLong } from '../lib/time/format';
-import { APP_TZ, addDaysToKey, dateKeyOf, localToInstant, toLocalIso, weekdayOfKey } from '../lib/time/tz';
+import { APP_TZ, addDaysToKey, dateKeyOf, hhmmOf, localToInstant, toLocalIso, weekdayOfKey } from '../lib/time/tz';
 import { spacing } from '../theme/tokens';
 import { Chip } from './Chip';
+import { DatePickerSheet } from './DatePickerSheet';
 import { PriorityMark } from './PriorityMark';
 import { TextField } from './TextField';
+import { TimeField } from './TimeField';
 
 export function formatDeadlineShort(iso: string | null, tz: string = APP_TZ): string {
   if (!iso) return vi.quickAdd.noDeadline;
@@ -78,6 +80,7 @@ export function DeadlineEditor({
 }) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [pickingDay, setPickingDay] = useState(false);
   const today = dateKeyOf(now, tz);
   const endOf = (key: string) => toLocalIso(localToInstant(key, '23:59', tz), tz);
   const toFriday = (5 - weekdayOfKey(today) + 7) % 7;
@@ -99,6 +102,12 @@ export function DeadlineEditor({
     setText('');
     onChange(r.iso);
   };
+  // Exact day (month calendar) and time (the dial). 23:59 = "cả ngày" (no particular time).
+  const at = value ? Date.parse(value) : null;
+  const dayKey = at != null ? dateKeyOf(at, tz) : null;
+  const time = at != null ? hhmmOf(at, tz) : null;
+  const setDay = (key: string) => onChange(toLocalIso(localToInstant(key, time ?? '23:59', tz), tz));
+  const setTime = (hhmm: string) => onChange(toLocalIso(localToInstant(dayKey ?? today, hhmm, tz), tz));
   return (
     <View style={styles.col}>
       <View style={styles.wrapRow}>
@@ -106,6 +115,28 @@ export function DeadlineEditor({
           <Chip key={label} label={label} selected={iso != null && value === iso} onPress={() => onChange(iso)} />
         ))}
       </View>
+      <View style={styles.exactRow}>
+        <Chip
+          icon="calendar-outline"
+          label={dayKey ? formatDeadlineShort(toLocalIso(localToInstant(dayKey, '23:59', tz), tz), tz) : vi.tasks.pickDay}
+          selected={dayKey != null}
+          accessibilityLabel={`${vi.tasks.deadlineDate}: ${dayKey ? formatDeadlineShort(value, tz) : vi.tasks.pickDay}`}
+          onPress={() => setPickingDay(true)}
+        />
+        <TimeField label={vi.tasks.deadlineTime} value={time && time !== '23:59' ? time : null} onChange={setTime} compact />
+        {dayKey != null && <Chip label={vi.tasks.allDay} selected={time === '23:59'} onPress={() => setTime('23:59')} />}
+      </View>
+      <DatePickerSheet
+        visible={pickingDay}
+        value={dayKey}
+        today={today}
+        title={vi.tasks.deadlineDate}
+        onClose={() => setPickingDay(false)}
+        onPick={(key) => {
+          setDay(key);
+          setPickingDay(false);
+        }}
+      />
       <TextField
         value={text}
         onChangeText={setText}
@@ -154,4 +185,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   col: { gap: spacing.sm },
+  exactRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
 });

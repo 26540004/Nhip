@@ -29,13 +29,22 @@ export const localOnlyReminders =
   (Constants.expoConfig?.extra as { localOnlyReminders?: boolean } | undefined)?.localOnlyReminders === true;
 
 let configured = false;
+let quietCheck: () => boolean = () => false;
+
+/** Pomodoro "Chặn thông báo của Nhịp": while it returns true, reminders arrive without banner or sound. */
+export function setQuietCheck(fn: () => boolean): void {
+  quietCheck = fn;
+}
 
 /** Foreground presentation + action buttons. Idempotent. */
 export async function configureNotifications(): Promise<void> {
   if (!notificationsSupported || configured) return;
   configured = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    handleNotification: async (n) => {
+      const quiet = quietCheck() && n.request.identifier !== POMODORO_ID;
+      return { shouldShowBanner: !quiet, shouldShowList: true, shouldPlaySound: !quiet, shouldSetBadge: false };
+    },
   });
   await Notifications.setNotificationCategoryAsync(BLOCK_CATEGORY, [
     { identifier: ACTION_START, buttonTitle: vi.notifications.actionStart, options: { opensAppToForeground: true } },
@@ -95,6 +104,20 @@ async function apply(diff: ReturnType<typeof diffReminders>, category: string | 
     });
   }
   return { scheduled: diff.schedule.length, cancelled: diff.cancel.length };
+}
+
+const POMODORO_ID = 'pomodoro';
+
+/** The end of the running Pomodoro phase, so it rings even when the app is in the background. */
+export async function schedulePomodoroEnd(fireAt: number | null, title: string, body: string): Promise<void> {
+  if (!notificationsSupported) return;
+  await Notifications.cancelScheduledNotificationAsync(POMODORO_ID).catch(() => undefined);
+  if (fireAt == null || fireAt <= Date.now() || (await getPermission()) !== 'granted') return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: POMODORO_ID,
+    content: { title, body, sound: 'default', data: { url: 'nhip://focus' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(fireAt) },
+  });
 }
 
 /** "Hoãn 15 phút": the same reminder again in 15 minutes. */

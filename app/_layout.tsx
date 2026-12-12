@@ -13,6 +13,7 @@ import { ToastHost } from '../src/components/Toast';
 import { SetupRequired } from '../src/features/auth/SetupRequired';
 import { startSessionListener, useSession } from '../src/features/auth/session';
 import { MascotHost } from '../src/features/mascot/MascotHost';
+import { PomodoroHost } from '../src/features/pomodoro/PomodoroHost';
 import { QuickAddSheet } from '../src/features/quick-add/QuickAddSheet';
 import { useKeyboardShortcuts } from '../src/hooks/useKeyboardShortcuts';
 import { useNotifications } from '../src/hooks/useNotifications';
@@ -113,6 +114,7 @@ function AppShell({ signedIn }: { signedIn: boolean }) {
             {signedIn && <AutoSync />}
             {signedIn && <RecorderHost />}
             {signedIn && <MascotHost />}
+            {signedIn && <PomodoroHost />}
             <ConfirmHost />
             <ToastHost />
           </NavThemeProvider>
@@ -171,6 +173,7 @@ function AppNavigator({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen name="search" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/appearance" />
+        <Stack.Screen name="settings/pomodoro" />
         <Stack.Screen name="settings/collections" />
         <Stack.Screen name="settings/google" />
         <Stack.Screen name="settings/reminders" />

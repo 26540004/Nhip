@@ -14,6 +14,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="tasks" options={{ title: vi.tabs.tasks }} />
       <Tabs.Screen name="notes" options={{ title: vi.tabs.notes }} />
       <Tabs.Screen name="calendar" options={{ title: vi.tabs.calendar }} />
+      <Tabs.Screen name="focus" options={{ title: vi.tabs.focus }} />
     </Tabs>
   );
 }

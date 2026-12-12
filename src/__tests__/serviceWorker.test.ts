@@ -81,6 +81,7 @@ function loadCachingWorker(pages: Record<string, string>) {
   const stores = new Map<string, Map<string, FakeResponse>>();
   let online = true;
   const fetched: string[] = [];
+  const shown: { title: string; opts: { silent?: boolean; data: { path: string } } }[] = [];
   class FakeResponse {
     ok = true;
     type = 'basic';
@@ -137,7 +138,7 @@ function loadCachingWorker(pages: Record<string, string>) {
   };
   const self = {
     addEventListener: (t: string, h: (e: unknown) => void) => (handlers[t] = h),
-    registration: { showNotification: async () => undefined },
+    registration: { showNotification: async (title: string, opts: never) => void shown.push({ title, opts }) },
     clients: { matchAll: async () => [], openWindow: async () => undefined, claim: async () => undefined },
     location: { origin: 'https://nhip.app' },
     skipWaiting: async () => undefined,
@@ -171,6 +172,7 @@ function loadCachingWorker(pages: Record<string, string>) {
     get,
     stores,
     fetched,
+    shown,
     setOnline: (v: boolean) => (online = v),
     cached: (name: string) => [...(stores.get(name)?.keys() ?? [])].sort(),
   };
@@ -242,5 +244,28 @@ describe('service worker: offline app shell', () => {
     const w = loadCachingWorker(pages);
     await w.run('message', { data: { type: 'warm', paths: ['/assets/fonts/BeVietnamPro.ttf', '/secret', 'https://evil.example/x.js'] } });
     expect(w.cached('nhip-assets-v1')).toEqual(['/assets/fonts/BeVietnamPro.ttf']);
+  });
+});
+
+describe('service worker: Pomodoro quiet mode', () => {
+  const push = (w: ReturnType<typeof loadCachingWorker>) =>
+    w.run('push', { data: { json: () => ({ title: 'Sắp bắt đầu', body: '', url: 'nhip://focus' }) } });
+
+  it('reminders still arrive, but silently, while a focus session blocks them', async () => {
+    const w = loadCachingWorker({});
+    await push(w);
+    await w.run('message', { data: { type: 'quiet', until: Date.now() + 60_000 } });
+    await push(w);
+    await w.run('message', { data: { type: 'quiet', until: 0 } });
+    await push(w);
+    expect(w.shown.map((n) => n.opts.silent)).toEqual([false, true, false]);
+    expect(w.shown[1]!.opts.data.path).toBe('/focus');
+  });
+
+  it('a junk quiet message does not silence anything', async () => {
+    const w = loadCachingWorker({});
+    await w.run('message', { data: { type: 'quiet', until: 'soon' } });
+    await push(w);
+    expect(w.shown[0]!.opts.silent).toBe(false);
   });
 });

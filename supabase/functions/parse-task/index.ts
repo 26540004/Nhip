@@ -5,12 +5,16 @@
  *  200 { tasks: ParsedTask[], url, provider }
  *  401 unauthorized · 400 bad_request · 429 ai_quota · 503 ai_unavailable (client saves to inbox as "Chưa phân tích")
  *
+ * Service call (service key or cron token, e.g. `select invoke_edge_function('parse-task','{}')`):
+ * AI health check → 200 { ok, results: [{ provider, model, ok, status, reason, ms }] }. One tiny
+ * request per configured model, no user data; only status and error codes come back.
+ *
  * Privacy: the text typed into Quick Add is a task title, which privacy mode allows
  * (titles, durations, deadlines, times). Note content is never read here. Content is never logged.
  */
-import { AIError, generateStructured, SchemaError } from '../_shared/ai-provider.ts';
+import { AIError, checkProviders, generateStructured, SchemaError } from '../_shared/ai-provider.ts';
 import { loadHabits } from '../_shared/habits-store.ts';
-import { aiProviders, consumeAiCall, getUser } from '../_shared/context.ts';
+import { aiProviders, consumeAiCall, getUser, isServiceCall } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import {
   AiParseResponse,
@@ -30,6 +34,12 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return errorResponse('bad_request', 405);
 
   const started = Date.now();
+  if (await isServiceCall(req)) {
+    const results = await checkProviders(aiProviders(), { timeoutMs: 15_000, log: (e) => log(FN, { ...e, health: true }) });
+    const ok = results.some((r) => r.ok);
+    log(FN, { event: 'health', ok, models: results.length, ms: Date.now() - started });
+    return json({ ok, results });
+  }
   const auth = await getUser(req);
   if (!auth) return errorResponse('unauthorized', 401);
   const { user, db } = auth;

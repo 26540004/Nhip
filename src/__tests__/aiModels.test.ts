@@ -1,14 +1,16 @@
 /** Gemini setup on the free tier: model list with fallback, low thinking, room for the JSON. */
 import {
   callWithFallback,
+  checkProviders,
   DEFAULT_GEMINI_MODELS,
+  errorReason,
   GeminiProvider,
   geminiModels,
   geminiThinking,
   THINKING_HEADROOM,
 } from '../../supabase/functions/_shared/ai-provider.ts';
 
-function fakeFetch(responder: (model: string) => { status: number; text?: string }) {
+function fakeFetch(responder: (model: string) => { status: number; text?: string; error?: unknown }) {
   const calls: { model: string; body: Record<string, unknown> }[] = [];
   const fn = (async (url: string, init: { body: string }) => {
     const model = decodeURIComponent(/models\/([^:]+):/.exec(url)![1]!);
@@ -17,7 +19,7 @@ function fakeFetch(responder: (model: string) => { status: number; text?: string
     return {
       ok: r.status >= 200 && r.status < 300,
       status: r.status,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: r.text ?? '{"ok":true}' }] } }] }),
+      json: async () => (r.error ? { error: r.error } : { candidates: [{ content: { parts: [{ text: r.text ?? '{"ok":true}' }] } }] }),
     };
   }) as unknown as typeof fetch;
   return { fn, calls };
@@ -69,5 +71,73 @@ describe('Gemini request', () => {
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
     ]);
+  });
+});
+
+/** A 403 from Google: the API is not enabled for the key's project (message names the project). */
+const SERVICE_DISABLED = {
+  code: 403,
+  message: 'Generative Language API has not been used in project 1234567 before or it is disabled.',
+  status: 'PERMISSION_DENIED',
+  details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'SERVICE_DISABLED', domain: 'googleapis.com' }],
+};
+
+describe('AI error codes', () => {
+  it("keeps only the provider's error code, never the message", async () => {
+    expect(await errorReason({ json: async () => ({ error: SERVICE_DISABLED }) })).toBe('SERVICE_DISABLED');
+    expect(await errorReason({ json: async () => ({ error: { code: 403, status: 'PERMISSION_DENIED' } }) })).toBe('PERMISSION_DENIED');
+    expect(await errorReason({ json: async () => ({ error: { message: 'Invalid API Key', code: 'invalid_api_key' } }) })).toBe(
+      'invalid_api_key',
+    );
+    expect(await errorReason({ json: async () => ({ error: { status: 'some words with spaces' } }) })).toBeNull();
+    expect(await errorReason({ json: async () => null })).toBeNull();
+    expect(
+      await errorReason({
+        json: async () => {
+          throw new SyntaxError('not JSON');
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it('ai_error logs say why a key was refused', async () => {
+    const { fn } = fakeFetch(() => ({ status: 403, error: SERVICE_DISABLED }));
+    const events: Record<string, unknown>[] = [];
+    await expect(
+      callWithFallback(
+        [new GeminiProvider('k', 'gemini-3.5-flash', fn)],
+        { system: 's', user: 'u' },
+        { ...noSleep, log: (e) => events.push(e) },
+      ),
+    ).rejects.toMatchObject({ status: 403, reason: 'SERVICE_DISABLED' });
+    expect(events).toEqual([expect.objectContaining({ event: 'ai_error', status: 403, reason: 'SERVICE_DISABLED', retryable: false })]);
+    expect(JSON.stringify(events)).not.toContain('1234567');
+  });
+});
+
+describe('AI health check', () => {
+  it('asks each model once and reports which ones answer', async () => {
+    const { fn, calls } = fakeFetch((m) =>
+      m === 'gemini-3.5-flash'
+        ? { status: 429, error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }
+        : m === 'gemini-3.5-flash-lite'
+          ? { status: 404 }
+          : { status: 200 },
+    );
+    const results = await checkProviders(
+      DEFAULT_GEMINI_MODELS.map((m) => new GeminiProvider('k', m, fn)),
+      noSleep,
+    );
+    expect(results.map((r) => [r.model, r.ok, r.status, r.reason])).toEqual([
+      ['gemini-3.5-flash', false, 429, 'RESOURCE_EXHAUSTED'],
+      ['gemini-3.5-flash-lite', false, 404, null],
+      ['gemini-3.1-flash-lite', true, 200, null],
+    ]);
+    expect(calls).toHaveLength(3); // no retries, no fallback
+    expect(calls[0]!.body.contents).toEqual([{ role: 'user', parts: [{ text: 'ping' }] }]);
+  });
+
+  it('no key configured: nothing to check', async () => {
+    expect(await checkProviders([])).toEqual([]);
   });
 });

@@ -38,6 +38,8 @@ export class AIError extends Error {
     readonly status: number | null,
     readonly retryable: boolean,
     readonly provider: string,
+    /** The provider's error code ("SERVICE_DISABLED", "API_KEY_INVALID"…), when it sent one. */
+    readonly reason: string | null = null,
   ) {
     super(message);
     this.name = 'AIError';
@@ -46,6 +48,28 @@ export class AIError extends Error {
 
 function isRetryableStatus(status: number): boolean {
   return status === 429 || status === 408 || status >= 500;
+}
+
+const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_]{2,63}$/;
+
+/**
+ * The error code of a failed call: Google's ErrorInfo reason ("SERVICE_DISABLED",
+ * "API_KEY_INVALID"…) or status ("PERMISSION_DENIED"), Groq's code ("invalid_api_key").
+ * Only identifier-like codes are kept — never the message, which can name the project —
+ * so the result is safe to log and tells why a key is refused.
+ */
+export async function errorReason(res: { json(): Promise<unknown> }): Promise<string | null> {
+  try {
+    const err = ((await res.json()) as { error?: { status?: unknown; code?: unknown; details?: unknown } } | null)?.error;
+    if (!err) return null;
+    const details = Array.isArray(err.details) ? err.details : [];
+    const found = [...details.map((d) => (d as { reason?: unknown } | null)?.reason), err.status, err.code].find(
+      (c): c is string => typeof c === 'string' && ERROR_CODE.test(c),
+    );
+    return found ?? null;
+  } catch {
+    return null;
+  }
 }
 
 type FetchFn = typeof fetch;
@@ -107,7 +131,7 @@ export class GeminiProvider implements AIProvider {
       }),
     });
     if (!res.ok) {
-      throw new AIError(`gemini HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name);
+      throw new AIError(`gemini HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name, await errorReason(res));
     }
     const data = (await res.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
@@ -147,7 +171,7 @@ export class GroqProvider implements AIProvider {
       }),
     });
     if (!res.ok) {
-      throw new AIError(`groq HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name);
+      throw new AIError(`groq HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name, await errorReason(res));
     }
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const text = data.choices?.[0]?.message?.content ?? '';
@@ -199,6 +223,7 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
           model: provider.model,
           attempt,
           status: err.status,
+          ...(err.reason ? { reason: err.reason } : null),
           retryable: err.retryable,
         });
         if (!err.retryable) break; // try next provider
@@ -209,6 +234,46 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
     }
   }
   throw lastError instanceof AIError ? lastError : new AIError('all AI providers failed', null, true, 'all');
+}
+
+export interface ProviderHealth {
+  provider: string;
+  model: string;
+  ok: boolean;
+  status: number | null;
+  reason: string | null;
+  ms: number;
+}
+
+/** A tiny request with no user data: enough to see whether a key and model answer. */
+export const HEALTH_REQUEST: AIRequest = {
+  system: 'Health check. Reply with exactly this JSON object: {"ok":true}',
+  user: 'ping',
+  temperature: 0,
+  maxOutputTokens: 16,
+};
+
+/** Ask each provider/model once (no retries, no fallback) and report which ones answer. */
+export async function checkProviders(providers: readonly AIProvider[], opts: CallOptions = {}): Promise<ProviderHealth[]> {
+  const out: ProviderHealth[] = [];
+  for (const p of providers) {
+    const started = Date.now();
+    try {
+      await callWithFallback([p], HEALTH_REQUEST, { ...opts, retries: 0 });
+      out.push({ provider: p.name, model: p.model, ok: true, status: 200, reason: null, ms: Date.now() - started });
+    } catch (e) {
+      const err = e instanceof AIError ? e : null;
+      out.push({
+        provider: p.name,
+        model: p.model,
+        ok: false,
+        status: err?.status ?? null,
+        reason: err?.reason ?? null,
+        ms: Date.now() - started,
+      });
+    }
+  }
+  return out;
 }
 
 export class SchemaError extends Error {

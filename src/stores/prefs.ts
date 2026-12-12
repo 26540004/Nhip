@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { DEFAULT_POMODORO, type PomodoroSettings } from '../features/pomodoro/logic';
 import { DEFAULT_THEME, type ThemeName } from '../theme/tokens';
 
 export interface MascotPrefs {
@@ -17,6 +18,13 @@ export interface MascotPrefs {
   onDone: boolean;
   /** Sleepy greeting after a few days away. */
   onReturn: boolean;
+  /** Dozes next to the Pomodoro ring while you focus. */
+  onPomodoro: boolean;
+}
+
+export interface PomodoroPrefs extends PomodoroSettings {
+  /** "Dùng Pomodoro với lịch": Bắt đầu on Today / a calendar block starts a focus session. */
+  withSchedule: boolean;
 }
 
 export interface SoundPrefs {
@@ -35,7 +43,9 @@ interface PrefsState {
   sound: SoundPrefs;
   /** Last time the app was in the foreground (for the "lâu chưa mở" greeting). */
   lastActiveAt: number | null;
+  pomodoro: PomodoroPrefs;
   setTheme: (theme: ThemeName) => void;
+  setPomodoro: (patch: Partial<PomodoroPrefs>) => void;
   setMascot: (patch: Partial<Omit<MascotPrefs, 'names'>>) => void;
   setMascotName: (theme: ThemeName, name: string) => void;
   setSound: (patch: Partial<SoundPrefs>) => void;
@@ -46,7 +56,9 @@ export const usePrefsStore = create<PrefsState>()(
   persist(
     (set) => ({
       theme: DEFAULT_THEME,
-      mascot: { enabled: true, names: { ...DEFAULT_MASCOT_NAMES }, onDone: true, onReturn: true },
+      mascot: { enabled: true, names: { ...DEFAULT_MASCOT_NAMES }, onDone: true, onReturn: true, onPomodoro: true },
+      pomodoro: { ...DEFAULT_POMODORO, withSchedule: true },
+      setPomodoro: (patch) => set((s) => ({ pomodoro: { ...s.pomodoro, ...patch } })),
       sound: { dialTicks: true, meow: true },
       lastActiveAt: null,
       setTheme: (theme) => set({ theme }),
@@ -59,7 +71,7 @@ export const usePrefsStore = create<PrefsState>()(
     {
       name: 'nhip-prefs-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ theme: s.theme, mascot: s.mascot, sound: s.sound, lastActiveAt: s.lastActiveAt }),
+      partialize: (s) => ({ theme: s.theme, mascot: s.mascot, sound: s.sound, lastActiveAt: s.lastActiveAt, pomodoro: s.pomodoro }),
       // Older/partial saves keep the defaults for keys they don't have.
       merge: (saved, current) => {
         const p = (saved ?? {}) as Partial<PrefsState>;
@@ -70,6 +82,7 @@ export const usePrefsStore = create<PrefsState>()(
           mascot: { ...current.mascot, ...p.mascot, names: { ...current.mascot.names, ...p.mascot?.names } },
           sound: { ...current.sound, ...p.sound },
           lastActiveAt: typeof p.lastActiveAt === 'number' ? p.lastActiveAt : null,
+          pomodoro: { ...current.pomodoro, ...p.pomodoro },
         };
       },
     },
