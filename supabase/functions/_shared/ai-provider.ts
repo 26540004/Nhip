@@ -52,18 +52,30 @@ function isRetryableStatus(status: number): boolean {
 
 const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_]{2,63}$/;
 
+/** Google errors that come without an ErrorInfo reason, recognised by their wording. */
+const KNOWN_MESSAGES: readonly [RegExp, string][] = [
+  [/reported as leaked/i, 'API_KEY_LEAKED'],
+  [/project has been denied access/i, 'PROJECT_DENIED'],
+  [/caller does not have permission/i, 'CALLER_NOT_PERMITTED'],
+  [/unregistered callers/i, 'API_KEY_MISSING'],
+  [/(no longer|not) available to new users/i, 'MODEL_NOT_FOR_NEW_USERS'],
+];
+
 /**
  * The error code of a failed call: Google's ErrorInfo reason ("SERVICE_DISABLED",
- * "API_KEY_INVALID"…) or status ("PERMISSION_DENIED"), Groq's code ("invalid_api_key").
- * Only identifier-like codes are kept — never the message, which can name the project —
- * so the result is safe to log and tells why a key is refused.
+ * "API_KEY_INVALID"…), a code for a known message ("PROJECT_DENIED"…), else the status
+ * ("PERMISSION_DENIED") or Groq's code ("invalid_api_key"). Only identifier-like codes come
+ * out — never the message itself, which can name the project — so the result is safe to log.
  */
 export async function errorReason(res: { json(): Promise<unknown> }): Promise<string | null> {
   try {
-    const err = ((await res.json()) as { error?: { status?: unknown; code?: unknown; details?: unknown } } | null)?.error;
+    const err = ((await res.json()) as { error?: { status?: unknown; code?: unknown; message?: unknown; details?: unknown } } | null)
+      ?.error;
     if (!err) return null;
     const details = Array.isArray(err.details) ? err.details : [];
-    const found = [...details.map((d) => (d as { reason?: unknown } | null)?.reason), err.status, err.code].find(
+    const message = typeof err.message === 'string' ? err.message : '';
+    const known = KNOWN_MESSAGES.find(([re]) => re.test(message))?.[1];
+    const found = [...details.map((d) => (d as { reason?: unknown } | null)?.reason), known, err.status, err.code].find(
       (c): c is string => typeof c === 'string' && ERROR_CODE.test(c),
     );
     return found ?? null;
@@ -74,15 +86,25 @@ export async function errorReason(res: { json(): Promise<unknown> }): Promise<st
 
 type FetchFn = typeof fetch;
 
-/** Gemini free-tier models, best first. A missing model or a used-up daily quota moves on to the next. */
-export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+/**
+ * Gemini models on the free tier, best first (the stable models Google suggests for new
+ * projects). A missing model or a used-up daily quota moves on to the next.
+ */
+export const DEFAULT_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+
+const MODEL_ID = /^[a-z0-9][a-z0-9.-]{1,63}$/;
+
+/** A plausible model id ("gemini-3.8-flash"); anything else is ignored. */
+export function isModelId(value: unknown): value is string {
+  return typeof value === 'string' && MODEL_ID.test(value);
+}
 
 /** GEMINI_MODEL may list several ids, comma-separated; unset → the defaults above. */
 export function geminiModels(value: string | undefined): string[] {
   const list = (value ?? '')
     .split(',')
     .map((s) => s.trim())
-    .filter(Boolean);
+    .filter(isModelId);
   return list.length ? list : DEFAULT_GEMINI_MODELS;
 }
 

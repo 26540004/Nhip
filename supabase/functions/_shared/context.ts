@@ -53,11 +53,12 @@ export async function isServiceCall(req: Request): Promise<boolean> {
   return !error && data === true;
 }
 
-/** Gemini first (one entry per model), Groq second. */
-export function aiProviders(): AIProvider[] {
+/** Gemini first (one entry per model; `models` overrides GEMINI_MODEL, for the health check), Groq second. */
+export function aiProviders(models?: readonly string[]): AIProvider[] {
   const list: AIProvider[] = [];
   const gKey = env('GEMINI_API_KEY');
-  if (gKey) for (const m of geminiModels(env('GEMINI_MODEL'))) list.push(new GeminiProvider(gKey, m, fetch, env('GEMINI_BASE_URL')));
+  const ids = models?.length ? models : geminiModels(env('GEMINI_MODEL'));
+  if (gKey) for (const m of ids) list.push(new GeminiProvider(gKey, m, fetch, env('GEMINI_BASE_URL')));
   const qKey = env('GROQ_API_KEY');
   const qModel = env('GROQ_MODEL');
   if (qKey && qModel) list.push(new GroqProvider(qKey, qModel, fetch, env('GROQ_BASE_URL')));

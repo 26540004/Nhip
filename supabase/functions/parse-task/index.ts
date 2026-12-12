@@ -7,12 +7,13 @@
  *
  * Service call (service key or cron token, e.g. `select invoke_edge_function('parse-task','{}')`):
  * AI health check → 200 { ok, results: [{ provider, model, ok, status, reason, ms }] }. One tiny
- * request per configured model, no user data; only status and error codes come back.
+ * request per configured model (or per id in an optional { models: [...] }), no user data;
+ * only status and error codes come back.
  *
  * Privacy: the text typed into Quick Add is a task title, which privacy mode allows
  * (titles, durations, deadlines, times). Note content is never read here. Content is never logged.
  */
-import { AIError, checkProviders, generateStructured, SchemaError } from '../_shared/ai-provider.ts';
+import { AIError, checkProviders, generateStructured, isModelId, SchemaError } from '../_shared/ai-provider.ts';
 import { loadHabits } from '../_shared/habits-store.ts';
 import { aiProviders, consumeAiCall, getUser, isServiceCall } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
@@ -35,7 +36,14 @@ Deno.serve(async (req) => {
 
   const started = Date.now();
   if (await isServiceCall(req)) {
-    const results = await checkProviders(aiProviders(), { timeoutMs: 15_000, log: (e) => log(FN, { ...e, health: true }) });
+    let models: string[] = [];
+    try {
+      const b = (await req.json()) as { models?: unknown } | null;
+      if (Array.isArray(b?.models)) models = b.models.filter(isModelId).slice(0, 8);
+    } catch {
+      /* no body: check the configured models */
+    }
+    const results = await checkProviders(aiProviders(models), { timeoutMs: 15_000, log: (e) => log(FN, { ...e, health: true }) });
     const ok = results.some((r) => r.ok);
     log(FN, { event: 'health', ok, models: results.length, ms: Date.now() - started });
     return json({ ok, results });

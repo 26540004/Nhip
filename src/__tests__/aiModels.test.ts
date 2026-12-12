@@ -1,5 +1,6 @@
 /** Gemini setup on the free tier: model list with fallback, low thinking, room for the JSON. */
 import {
+  isModelId,
   callWithFallback,
   checkProviders,
   DEFAULT_GEMINI_MODELS,
@@ -26,12 +27,15 @@ function fakeFetch(responder: (model: string) => { status: number; text?: string
 }
 
 const noSleep = { sleep: async () => undefined };
+/** Three model ids for the fallback tests (independent of the current defaults). */
+const THREE = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 describe('geminiModels', () => {
   it('uses the free-tier defaults unless GEMINI_MODEL lists others', () => {
     expect(geminiModels(undefined)).toEqual(DEFAULT_GEMINI_MODELS);
     expect(geminiModels('  ')).toEqual(DEFAULT_GEMINI_MODELS);
     expect(geminiModels('gemini-x, gemini-y ,')).toEqual(['gemini-x', 'gemini-y']);
+    expect(geminiModels('gemini-x, ../../etc, Gemini Y')).toEqual(['gemini-x']); // junk ids are dropped
   });
 });
 
@@ -61,7 +65,7 @@ describe('Gemini request', () => {
     const { fn, calls } = fakeFetch((m) =>
       m === 'gemini-3.5-flash' ? { status: 404 } : m === 'gemini-3.5-flash-lite' ? { status: 429 } : { status: 200 },
     );
-    const providers = DEFAULT_GEMINI_MODELS.map((m) => new GeminiProvider('k', m, fn));
+    const providers = THREE.map((m) => new GeminiProvider('k', m, fn));
     const res = await callWithFallback(providers, { system: 's', user: 'u' }, noSleep);
     expect(res.model).toBe('gemini-3.1-flash-lite');
     // 404: no retry; 429: retried once before moving on.
@@ -90,6 +94,13 @@ describe('AI error codes', () => {
       'invalid_api_key',
     );
     expect(await errorReason({ json: async () => ({ error: { status: 'some words with spaces' } }) })).toBeNull();
+    // Errors without an ErrorInfo reason: recognised by their wording, the wording itself never kept.
+    const denied = { code: 403, message: 'Your project has been denied access. Please contact support.', status: 'PERMISSION_DENIED' };
+    expect(await errorReason({ json: async () => ({ error: denied }) })).toBe('PROJECT_DENIED');
+    const leaked = { code: 403, message: 'Your API key was reported as leaked. Please use another API key.', status: 'PERMISSION_DENIED' };
+    expect(await errorReason({ json: async () => ({ error: leaked }) })).toBe('API_KEY_LEAKED');
+    const old = { code: 404, message: 'This model models/gemini-2.5-flash is no longer available to new users.', status: 'NOT_FOUND' };
+    expect(await errorReason({ json: async () => ({ error: old }) })).toBe('MODEL_NOT_FOR_NEW_USERS');
     expect(await errorReason({ json: async () => null })).toBeNull();
     expect(
       await errorReason({
@@ -125,7 +136,7 @@ describe('AI health check', () => {
           : { status: 200 },
     );
     const results = await checkProviders(
-      DEFAULT_GEMINI_MODELS.map((m) => new GeminiProvider('k', m, fn)),
+      THREE.map((m) => new GeminiProvider('k', m, fn)),
       noSleep,
     );
     expect(results.map((r) => [r.model, r.ok, r.status, r.reason])).toEqual([
@@ -139,5 +150,13 @@ describe('AI health check', () => {
 
   it('no key configured: nothing to check', async () => {
     expect(await checkProviders([])).toEqual([]);
+  });
+});
+
+describe('model ids', () => {
+  it('accepts model names only', () => {
+    expect(isModelId('gemini-3.8-flash')).toBe(true);
+    expect(isModelId('gemini-3.5-flash-lite')).toBe(true);
+    for (const bad of ['', 'Gemini', 'a', '../x', 'gemini 3', 'x'.repeat(70), 42, null]) expect(isModelId(bad)).toBe(false);
   });
 });
