@@ -40,6 +40,8 @@ export class AIError extends Error {
     readonly provider: string,
     /** The provider's error code ("SERVICE_DISABLED", "API_KEY_INVALID"…), when it sent one. */
     readonly reason: string | null = null,
+    /** Its message with keys, ids, numbers and emails removed: shown by the health check only, never logged. */
+    readonly detail: string | null = null,
   ) {
     super(message);
     this.name = 'AIError';
@@ -59,7 +61,25 @@ const KNOWN_MESSAGES: readonly [RegExp, string][] = [
   [/caller does not have permission/i, 'CALLER_NOT_PERMITTED'],
   [/unregistered callers/i, 'API_KEY_MISSING'],
   [/(no longer|not) available to new users/i, 'MODEL_NOT_FOR_NEW_USERS'],
+  [/missing a valid API key/i, 'API_KEY_MISSING'],
+  [/API key not valid/i, 'API_KEY_INVALID'],
+  [/API key expired/i, 'API_KEY_EXPIRED'],
+  [/suspended/i, 'CONSUMER_SUSPENDED'],
+  [/location is not supported|country is not supported|region is not supported/i, 'LOCATION_NOT_SUPPORTED'],
 ];
+
+/**
+ * A provider message made safe to show: no key-like strings, no long numbers (project numbers),
+ * no emails, at most 160 characters.
+ */
+export function safeDetail(message: string): string {
+  return message
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '…')
+    .replace(/\b(AIza|AQ\.|GOCSPX-|sk-|gsk_|ya29\.|sb_)[\w.-]*/g, '…')
+    .replace(/(api_key:|key[=:]\s*)[^\s'",]+/gi, '$1…')
+    .replace(/\d{4,}/g, '#')
+    .slice(0, 160);
+}
 
 /**
  * The error code of a failed call: Google's ErrorInfo reason ("SERVICE_DISABLED",
@@ -68,19 +88,24 @@ const KNOWN_MESSAGES: readonly [RegExp, string][] = [
  * out — never the message itself, which can name the project — so the result is safe to log.
  */
 export async function errorReason(res: { json(): Promise<unknown> }): Promise<string | null> {
+  return (await errorInfo(res)).reason;
+}
+
+/** errorReason plus the cleaned-up message (see safeDetail). */
+export async function errorInfo(res: { json(): Promise<unknown> }): Promise<{ reason: string | null; detail: string | null }> {
   try {
-    const err = ((await res.json()) as { error?: { status?: unknown; code?: unknown; message?: unknown; details?: unknown } } | null)
-      ?.error;
-    if (!err) return null;
+    const body = (await res.json()) as { error?: { status?: unknown; code?: unknown; message?: unknown; details?: unknown } } | null;
+    const err = body?.error;
+    if (!err) return { reason: null, detail: null };
     const details = Array.isArray(err.details) ? err.details : [];
     const message = typeof err.message === 'string' ? err.message : '';
     const known = KNOWN_MESSAGES.find(([re]) => re.test(message))?.[1];
     const found = [...details.map((d) => (d as { reason?: unknown } | null)?.reason), known, err.status, err.code].find(
       (c): c is string => typeof c === 'string' && ERROR_CODE.test(c),
     );
-    return found ?? null;
+    return { reason: found ?? null, detail: message ? safeDetail(message) : null };
   } catch {
-    return null;
+    return { reason: null, detail: null };
   }
 }
 
@@ -153,7 +178,8 @@ export class GeminiProvider implements AIProvider {
       }),
     });
     if (!res.ok) {
-      throw new AIError(`gemini HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name, await errorReason(res));
+      const info = await errorInfo(res);
+      throw new AIError(`gemini HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name, info.reason, info.detail);
     }
     const data = (await res.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
@@ -193,7 +219,8 @@ export class GroqProvider implements AIProvider {
       }),
     });
     if (!res.ok) {
-      throw new AIError(`groq HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name, await errorReason(res));
+      const info = await errorInfo(res);
+      throw new AIError(`groq HTTP ${res.status}`, res.status, isRetryableStatus(res.status), this.name, info.reason, info.detail);
     }
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const text = data.choices?.[0]?.message?.content ?? '';
@@ -264,6 +291,8 @@ export interface ProviderHealth {
   ok: boolean;
   status: number | null;
   reason: string | null;
+  /** Cleaned-up provider message (safeDetail), for diagnosing a refused key. */
+  detail: string | null;
   ms: number;
 }
 
@@ -282,7 +311,7 @@ export async function checkProviders(providers: readonly AIProvider[], opts: Cal
     const started = Date.now();
     try {
       await callWithFallback([p], HEALTH_REQUEST, { ...opts, retries: 0 });
-      out.push({ provider: p.name, model: p.model, ok: true, status: 200, reason: null, ms: Date.now() - started });
+      out.push({ provider: p.name, model: p.model, ok: true, status: 200, reason: null, detail: null, ms: Date.now() - started });
     } catch (e) {
       const err = e instanceof AIError ? e : null;
       out.push({
@@ -291,6 +320,7 @@ export async function checkProviders(providers: readonly AIProvider[], opts: Cal
         ok: false,
         status: err?.status ?? null,
         reason: err?.reason ?? null,
+        detail: err?.detail ?? null,
         ms: Date.now() - started,
       });
     }

@@ -6,6 +6,7 @@ import {
   DEFAULT_GEMINI_MODELS,
   errorReason,
   GeminiProvider,
+  safeDetail,
   geminiModels,
   geminiThinking,
   THINKING_HEADROOM,
@@ -158,5 +159,27 @@ describe('model ids', () => {
     expect(isModelId('gemini-3.8-flash')).toBe(true);
     expect(isModelId('gemini-3.5-flash-lite')).toBe(true);
     for (const bad of ['', 'Gemini', 'a', '../x', 'gemini 3', 'x'.repeat(70), 42, null]) expect(isModelId(bad)).toBe(false);
+  });
+});
+
+describe('safe error detail (health check only)', () => {
+  it('drops keys, project numbers and emails, keeps the gist', () => {
+    const msg =
+      "Permission denied: Consumer 'api_key:AQ.Ab8RFAKEFAKEFAKE' has been suspended in project 1234567890 for owner a.b@example.com";
+    const out = safeDetail(msg);
+    expect(out).toContain('Permission denied');
+    expect(out).toContain('suspended');
+    expect(out).not.toMatch(/AQ\.|FAKE|1234567890|example\.com/);
+    expect(safeDetail('key=AIzaSyFAKE123 rejected')).not.toContain('AIza');
+    expect(safeDetail('x'.repeat(500))).toHaveLength(160);
+  });
+
+  it('the health check shows it, the ai_error log does not', async () => {
+    const leakedish = { code: 403, message: 'Strange refusal for project 987654321', status: 'PERMISSION_DENIED' };
+    const { fn } = fakeFetch(() => ({ status: 403, error: leakedish }));
+    const events: Record<string, unknown>[] = [];
+    const [r] = await checkProviders([new GeminiProvider('k', 'gemini-3.8-flash', fn)], { ...noSleep, log: (e) => events.push(e) });
+    expect(r).toMatchObject({ ok: false, status: 403, reason: 'PERMISSION_DENIED', detail: 'Strange refusal for project #' });
+    expect(JSON.stringify(events)).not.toContain('Strange refusal');
   });
 });
