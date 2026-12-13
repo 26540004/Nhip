@@ -4,6 +4,7 @@
  * code resolves dates, durations, collections and space.
  */
 import { z } from 'zod';
+import { wrapBareList } from './ai-shape.ts';
 import { guessSpace, matchCollection, parseDurationMinutes, resolveDeadline } from './vi-parse.ts';
 
 // ---------------------------------------------------------------------------
@@ -51,7 +52,8 @@ export const AiParsedTask = z.object({
 });
 export type AiParsedTask = z.infer<typeof AiParsedTask>;
 
-export const AiParseResponse = z.object({ tasks: z.array(AiParsedTask).min(1).max(10) });
+/** A bare array of tasks or a single task object is wrapped first (see ai-shape.ts). */
+export const AiParseResponse = z.preprocess(wrapBareList('tasks', 'title'), z.object({ tasks: z.array(AiParsedTask).min(1).max(10) }));
 export type AiParseResponse = z.infer<typeof AiParseResponse>;
 
 export interface CollectionRef {

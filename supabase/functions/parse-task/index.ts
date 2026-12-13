@@ -115,7 +115,8 @@ Deno.serve(async (req) => {
 
   try {
     const res = await generateStructured(providers, AiParseResponse, prompt, {
-      timeoutMs: 15_000,
+      // Parsing answers are short (1–3 s); a model that is still silent after 10 s is busy.
+      timeoutMs: 10_000,
       log: (e) => log(FN, e),
     });
     const out = finalizeParse(res.data, { text: rest, now, tz, collections, url, provider: res.provider, alias: habits.alias });

@@ -1,4 +1,4 @@
-import { AIError, type AIProvider, SchemaError } from '../../supabase/functions/_shared/ai-provider.ts';
+import { AIError, type AIProvider, resetCooldowns, SchemaError } from '../../supabase/functions/_shared/ai-provider.ts';
 import {
   formatClock,
   joinTranscript,
@@ -30,6 +30,8 @@ const fakeProvider = (name: string, supportsAudio: boolean, respond: () => strin
 
 const seg = { bytes: new Uint8Array([1, 2, 3]), mime: 'audio/mp4', startOffsetSec: 600, durationSec: 600 };
 const noSleep = { sleep: async () => undefined, baseDelayMs: 0 };
+
+beforeEach(() => resetCooldowns());
 
 describe('clock helpers', () => {
   it('parses and formats timestamps', () => {

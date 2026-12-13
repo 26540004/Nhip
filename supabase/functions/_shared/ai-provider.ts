@@ -238,9 +238,25 @@ export interface CallOptions {
   baseDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
   log?: (event: Record<string, unknown>) => void;
+  /** Clock for the busy-model cooldown (tests). */
+  now?: () => number;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * A model that just answered busy, rate-limited or not at all (503 / 429 / timeout) is skipped for
+ * a minute by later calls in the same Edge isolate, so the next request does not wait on it
+ * again. When every model is cooling down they are all tried anyway.
+ */
+export const COOLDOWN_MS = 60_000;
+const cooldownUntil = new Map<string, number>();
+const cooldownKey = (p: AIProvider) => `${p.name}:${p.model}`;
+
+/** Forget all cooldowns (tests). */
+export function resetCooldowns(): void {
+  cooldownUntil.clear();
+}
 
 /** Try providers in order with backoff; return the first success. */
 export async function callWithFallback(providers: readonly AIProvider[], req: AIRequest, opts: CallOptions = {}): Promise<AIResponse> {
@@ -248,8 +264,11 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
   const retries = opts.retries ?? 1;
   const base = opts.baseDelayMs ?? 600;
   const sleep = opts.sleep ?? defaultSleep;
-  const usable = providers.filter((p) => !req.audio || p.supportsAudio);
-  if (usable.length === 0) throw new AIError('no AI provider configured', null, false, 'none');
+  const now = opts.now ?? Date.now;
+  const capable = providers.filter((p) => !req.audio || p.supportsAudio);
+  if (capable.length === 0) throw new AIError('no AI provider configured', null, false, 'none');
+  const ready = capable.filter((p) => (cooldownUntil.get(cooldownKey(p)) ?? 0) <= now());
+  const usable = ready.length ? ready : capable;
 
   let lastError: unknown = null;
   for (const [i, provider] of usable.entries()) {
@@ -260,6 +279,7 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
       const started = Date.now();
       try {
         const res = await provider.generateJson(req, controller.signal);
+        cooldownUntil.delete(cooldownKey(provider));
         opts.log?.({ event: 'ai_ok', provider: provider.name, model: provider.model, attempt, ms: Date.now() - started });
         return res;
       } catch (e) {
@@ -278,6 +298,7 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
           ...(err.reason ? { reason: err.reason } : null),
           retryable: err.retryable,
         });
+        if (err.retryable) cooldownUntil.set(cooldownKey(provider), now() + COOLDOWN_MS);
         // Another provider/model is left: try it now. Only the last one is retried.
         if (!err.retryable || !last) break;
         if (attempt < retries) await sleep(base * 2 ** attempt + Math.floor(Math.random() * 100));

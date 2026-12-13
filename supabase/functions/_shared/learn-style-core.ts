@@ -5,21 +5,25 @@
  * Nothing is saved here: the app shows the list and the user ticks what to keep.
  */
 import { z } from 'zod';
+import { wrapBareList } from './ai-shape.ts';
 import { normalizeVi } from './vi-parse.ts';
 
 export const LearnRequest = z.object({ text: z.string().min(20).max(20_000) });
 
-export const AiLearn = z.object({
-  terms: z
-    .array(
-      z.object({
-        short: z.string().max(60),
-        meaning: z.string().max(200),
-        collection_name: z.string().max(200).nullable().optional(),
-      }),
-    )
-    .max(60),
-});
+export const AiLearn = z.preprocess(
+  wrapBareList('terms', 'short'),
+  z.object({
+    terms: z
+      .array(
+        z.object({
+          short: z.string().max(60),
+          meaning: z.string().max(200),
+          collection_name: z.string().max(200).nullable().optional(),
+        }),
+      )
+      .max(60),
+  }),
+);
 export type AiLearn = z.infer<typeof AiLearn>;
 
 export interface LearnedTerm {

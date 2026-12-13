@@ -5,21 +5,25 @@
  * task has an estimate, scales the steps to fit the minutes not yet covered by subtasks.
  */
 import { z } from 'zod';
+import { wrapBareList } from './ai-shape.ts';
 import { normalizeVi } from './vi-parse.ts';
 
 export const SplitRequest = z.object({ task_id: z.string().uuid() });
 
-export const AiSplit = z.object({
-  steps: z
-    .array(
-      z.object({
-        title: z.string().max(200),
-        estimate_minutes: z.number().int().min(0).max(600).nullable().optional(),
-      }),
-    )
-    .min(1)
-    .max(12),
-});
+export const AiSplit = z.preprocess(
+  wrapBareList('steps', 'title'),
+  z.object({
+    steps: z
+      .array(
+        z.object({
+          title: z.string().max(200),
+          estimate_minutes: z.number().int().min(0).max(600).nullable().optional(),
+        }),
+      )
+      .min(1)
+      .max(12),
+  }),
+);
 export type AiSplit = z.infer<typeof AiSplit>;
 
 export interface SplitStep {

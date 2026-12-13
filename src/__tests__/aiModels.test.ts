@@ -1,7 +1,9 @@
 /** Gemini setup on the free tier: model list with fallback, low thinking, room for the JSON. */
 import {
+  COOLDOWN_MS,
   isModelId,
   callWithFallback,
+  resetCooldowns,
   checkProviders,
   DEFAULT_GEMINI_MODELS,
   errorReason,
@@ -30,6 +32,8 @@ function fakeFetch(responder: (model: string) => { status: number; text?: string
 const noSleep = { sleep: async () => undefined };
 /** Three model ids for the fallback tests (independent of the current defaults). */
 const THREE = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+
+beforeEach(() => resetCooldowns());
 
 describe('geminiModels', () => {
   it('uses the free-tier defaults unless GEMINI_MODEL lists others', () => {
@@ -176,5 +180,50 @@ describe('safe error detail (health check only)', () => {
     const [r] = await checkProviders([new GeminiProvider('k', 'gemini-3.8-flash', fn)], { ...noSleep, log: (e) => events.push(e) });
     expect(r).toMatchObject({ ok: false, status: 403, reason: 'PERMISSION_DENIED', detail: 'Strange refusal for project #' });
     expect(JSON.stringify(events)).not.toContain('Strange refusal');
+  });
+});
+
+describe('busy-model cooldown', () => {
+  it('a model that just answered 503 is skipped by the next call for a minute', async () => {
+    let clock = 1_000_000;
+    const { fn, calls } = fakeFetch((m) => (m === 'busy' ? { status: 503, error: { code: 503, status: 'UNAVAILABLE' } } : { status: 200 }));
+    const chain = [new GeminiProvider('k', 'busy', fn), new GeminiProvider('k', 'calm', fn)];
+    const opts = { ...noSleep, now: () => clock };
+    await callWithFallback(chain, { system: 's', user: 'u' }, opts);
+    await callWithFallback(chain, { system: 's', user: 'u' }, opts);
+    expect(calls.map((c) => c.model)).toEqual(['busy', 'calm', 'calm']); // no second wait on "busy"
+    clock += COOLDOWN_MS + 1;
+    await callWithFallback(chain, { system: 's', user: 'u' }, opts);
+    expect(calls.map((c) => c.model).slice(3)).toEqual(['busy', 'calm']); // tried again after a minute
+  });
+
+  it('when every model is cooling down they are all tried anyway', async () => {
+    const { fn, calls } = fakeFetch(() => ({ status: 503, error: { code: 503, status: 'UNAVAILABLE' } }));
+    const only = [new GeminiProvider('k', 'solo', fn)];
+    await expect(callWithFallback(only, { system: 's', user: 'u' }, { ...noSleep, retries: 0 })).rejects.toMatchObject({ status: 503 });
+    await expect(callWithFallback(only, { system: 's', user: 'u' }, { ...noSleep, retries: 0 })).rejects.toMatchObject({ status: 503 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('an answer clears the cooldown; a refused key (403) does not start one', async () => {
+    let clock = 0;
+    let busy = true;
+    const { fn, calls } = fakeFetch((m) =>
+      m === 'flaky' && busy
+        ? { status: 503, error: { status: 'UNAVAILABLE' } }
+        : m === 'denied'
+          ? { status: 403, error: { status: 'PERMISSION_DENIED' } }
+          : { status: 200 },
+    );
+    const opts = { ...noSleep, now: () => clock };
+    await callWithFallback([new GeminiProvider('k', 'denied', fn), new GeminiProvider('k', 'ok', fn)], { system: 's', user: 'u' }, opts);
+    await callWithFallback([new GeminiProvider('k', 'denied', fn), new GeminiProvider('k', 'ok', fn)], { system: 's', user: 'u' }, opts);
+    expect(calls.filter((c) => c.model === 'denied')).toHaveLength(2); // not retryable: no cooldown
+    await callWithFallback([new GeminiProvider('k', 'flaky', fn), new GeminiProvider('k', 'ok', fn)], { system: 's', user: 'u' }, opts);
+    busy = false;
+    clock += COOLDOWN_MS + 1;
+    await callWithFallback([new GeminiProvider('k', 'flaky', fn), new GeminiProvider('k', 'ok', fn)], { system: 's', user: 'u' }, opts);
+    await callWithFallback([new GeminiProvider('k', 'flaky', fn), new GeminiProvider('k', 'ok', fn)], { system: 's', user: 'u' }, opts);
+    expect(calls.filter((c) => c.model === 'flaky')).toHaveLength(3); // answered again → back in the chain
   });
 });

@@ -7,6 +7,7 @@
  * unavailable the deterministic greedy planner produces the whole proposal.
  */
 import { z } from 'zod';
+import { wrapBareList } from './ai-shape.ts';
 import type { CapacitySetting } from './planning/capacity.ts';
 import { type PlacedBlock, type PlanTask, PlacementEngine } from './planning/engine.ts';
 import { greedyPlan } from './planning/greedyPlan.ts';
@@ -33,19 +34,22 @@ export const ProposePlanRequest = z.object({
 });
 export type ProposePlanRequest = z.infer<typeof ProposePlanRequest>;
 
-export const AiPlanResponse = z.object({
-  summary: z.string().max(400).default(''),
-  blocks: z
-    .array(
-      z.object({
-        task: z.string().max(10),
-        start: z.string().max(40),
-        end: z.string().max(40),
-        reason: z.string().max(200).default(''),
-      }),
-    )
-    .max(60),
-});
+export const AiPlanResponse = z.preprocess(
+  wrapBareList('blocks', 'task'),
+  z.object({
+    summary: z.string().max(400).default(''),
+    blocks: z
+      .array(
+        z.object({
+          task: z.string().max(10),
+          start: z.string().max(40),
+          end: z.string().max(40),
+          reason: z.string().max(200).default(''),
+        }),
+      )
+      .max(60),
+  }),
+);
 export type AiPlanResponse = z.infer<typeof AiPlanResponse>;
 
 // ---------------------------------------------------------------------------

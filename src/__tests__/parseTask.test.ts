@@ -10,6 +10,7 @@ import {
   callWithFallback,
   generateStructured,
   probeStructured,
+  resetCooldowns,
   SchemaError,
 } from '../../supabase/functions/_shared/ai-provider.ts';
 import {
@@ -49,6 +50,8 @@ class FakeProvider implements AIProvider {
 
 const ok = (name: string, obj: unknown): AIResponse => ({ text: JSON.stringify(obj), provider: name, model: 'm' });
 const noSleep = { sleep: async () => {}, baseDelayMs: 0 };
+
+beforeEach(() => resetCooldowns());
 
 describe('AIProvider fallback', () => {
   it('Gemini 429 → straight to Groq while another provider is left', async () => {
@@ -108,6 +111,34 @@ describe('generateStructured', () => {
     const res = await generateStructured([p], AiParseResponse, { system: 's', user: 'u' }, noSleep);
     expect(res.data.tasks[0]!.title).toBe('Gọi khách hàng A');
     expect(p.calls).toBe(2);
+  });
+
+  // 13/12, gemini-3.1-flash-lite: right content, but a bare array instead of { "tasks": [...] }.
+  it('accepts a bare array of tasks and a single task object', async () => {
+    const bare = [
+      {
+        title: 'Gọi khách hàng A',
+        space: 'work',
+        space_confident: true,
+        collection_name: null,
+        deadline_phrase: 'trước 5h chiều',
+        deadline_at: '2026-12-13T17:00:00+07:00',
+        estimate_phrase: null,
+        estimate_minutes: null,
+        priority: 1,
+        priority_reason: 'Deadline rất gấp trong ngày hôm nay.',
+        subtasks: [],
+      },
+    ];
+    const p = new FakeProvider('gemini', [ok('gemini', bare)]);
+    const res = await generateStructured([p], AiParseResponse, { system: 's', user: 'u' }, noSleep);
+    expect(res.data.tasks.map((t) => [t.title, t.deadline_phrase, t.priority])).toEqual([['Gọi khách hàng A', 'trước 5h chiều', 1]]);
+    expect(p.calls).toBe(1);
+    const single = new FakeProvider('gemini', [ok('gemini', bare[0])]);
+    expect((await generateStructured([single], AiParseResponse, { system: 's', user: 'u' }, noSleep)).data.tasks).toHaveLength(1);
+    // Still checked item by item: a bare array of junk is rejected.
+    expect(AiParseResponse.safeParse([{ nope: true }]).success).toBe(false);
+    expect(AiParseResponse.safeParse([]).success).toBe(false);
   });
 
   it('accepts ```json fenced output', async () => {

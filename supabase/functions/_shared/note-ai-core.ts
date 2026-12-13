@@ -4,6 +4,7 @@
  * deterministic Vietnamese date/duration resolution from parse-task.
  */
 import { z } from 'zod';
+import { wrapBareList } from './ai-shape.ts';
 import { AiParsedTask, buildPrompt, type PromptContext } from './parse-task-core.ts';
 
 export const NoteAiRequest = z.object({
@@ -13,7 +14,7 @@ export const NoteAiRequest = z.object({
 export type NoteAiRequest = z.infer<typeof NoteAiRequest>;
 
 /** Notes may legitimately contain no tasks. */
-export const AiExtractResponse = z.object({ tasks: z.array(AiParsedTask).max(10) });
+export const AiExtractResponse = z.preprocess(wrapBareList('tasks', 'title'), z.object({ tasks: z.array(AiParsedTask).max(10) }));
 
 export const NOTE_CHAR_LIMIT = 20_000;
 
