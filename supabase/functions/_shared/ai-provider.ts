@@ -114,10 +114,11 @@ type FetchFn = typeof fetch;
 
 /**
  * Gemini models on the free tier, most dependable first. A missing, busy or used-up model moves
- * on to the next. gemini-3.8-flash is last: on the free tier it often answers 503 "high demand"
- * or not within the timeout (checked 12/12/2026), so it only helps once the others are used up.
+ * on to the next. The Flash-Lite models answer in 1–2 s; on 12–13/12/2026 gemini-3.6-flash and
+ * gemini-3.8-flash often answered 503 "high demand" or nothing within the timeout, so they are
+ * backups. Code checks and completes every answer, so the lighter models are good enough.
  */
-export const DEFAULT_GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 
 const MODEL_ID = /^[a-z0-9][a-z0-9.-]{1,63}$/;
 
