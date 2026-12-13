@@ -8,12 +8,14 @@
  * Service call (service key or cron token, e.g. `select invoke_edge_function('parse-task','{}')`):
  * AI health check → 200 { ok, results: [{ provider, model, ok, status, reason, ms }] }. One tiny
  * request per configured model (or per id in an optional { models: [...] }), no user data;
- * only status and error codes come back.
+ * only status and error codes come back. With { sample: "<made-up Quick Add text>" } each model
+ * parses that sample instead and the answer shows whether its raw JSON passes the schema
+ * (issues = paths and codes) — for checking a model, never with real user text.
  *
  * Privacy: the text typed into Quick Add is a task title, which privacy mode allows
  * (titles, durations, deadlines, times). Note content is never read here. Content is never logged.
  */
-import { AIError, checkProviders, generateStructured, isModelId, SchemaError } from '../_shared/ai-provider.ts';
+import { AIError, checkProviders, generateStructured, isModelId, probeStructured, SchemaError } from '../_shared/ai-provider.ts';
 import { loadHabits } from '../_shared/habits-store.ts';
 import { aiProviders, consumeAiCall, getUser, isServiceCall } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
@@ -37,11 +39,28 @@ Deno.serve(async (req) => {
   const started = Date.now();
   if (await isServiceCall(req)) {
     let models: string[] = [];
+    let sample = '';
     try {
-      const b = (await req.json()) as { models?: unknown } | null;
+      const b = (await req.json()) as { models?: unknown; sample?: unknown } | null;
       if (Array.isArray(b?.models)) models = b.models.filter(isModelId).slice(0, 8);
+      if (typeof b?.sample === 'string') sample = b.sample.trim().slice(0, 300);
     } catch {
       /* no body: check the configured models */
+    }
+    if (sample) {
+      const tz = 'Asia/Ho_Chi_Minh';
+      const now = Date.now();
+      const prompt = buildPrompt({
+        text: sample,
+        nowIso: formatIsoTz(now, tz),
+        weekdayVi: '',
+        tz,
+        collections: [],
+        officeHoursSummary: 'không có',
+      });
+      const results = await probeStructured(aiProviders(models), AiParseResponse, prompt, { timeoutMs: 20_000 });
+      log(FN, { event: 'probe', models: results.length, ok: results.filter((r) => r.ok).length, ms: Date.now() - started });
+      return json({ ok: results.some((r) => r.ok), results });
     }
     const results = await checkProviders(aiProviders(models), { timeoutMs: 15_000, log: (e) => log(FN, { ...e, health: true }) });
     const ok = results.some((r) => r.ok);

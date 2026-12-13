@@ -332,6 +332,67 @@ export async function checkProviders(providers: readonly AIProvider[], opts: Cal
   return out;
 }
 
+export interface StructuredProbe {
+  provider: string;
+  model: string;
+  ok: boolean;
+  status: number | null;
+  reason: string | null;
+  /** Schema problems of the raw answer (paths and codes). */
+  issues: string[];
+  /** The raw answer, cut to 1500 characters. Only for synthetic samples (health check). */
+  raw: string | null;
+  ms: number;
+}
+
+/**
+ * Diagnostics (service calls only, synthetic input): ask each provider once, without fallback,
+ * repair or retry, and report whether its raw answer passes the schema.
+ */
+export async function probeStructured<T>(
+  providers: readonly AIProvider[],
+  schema: z.ZodType<T>,
+  req: AIRequest,
+  opts: CallOptions = {},
+): Promise<StructuredProbe[]> {
+  const out: StructuredProbe[] = [];
+  for (const p of providers) {
+    const started = Date.now();
+    const base = { provider: p.name, model: p.model };
+    try {
+      const res = await callWithFallback([p], req, { ...opts, retries: 0 });
+      let issues: string[] = [];
+      try {
+        const parsed = schema.safeParse(extractJson(res.text));
+        if (!parsed.success) issues = issueCodes(parsed.error);
+      } catch {
+        issues = ['(root):invalid_json'];
+      }
+      out.push({
+        ...base,
+        ok: issues.length === 0,
+        status: 200,
+        reason: null,
+        issues,
+        raw: res.text.slice(0, 1500),
+        ms: Date.now() - started,
+      });
+    } catch (e) {
+      const err = e instanceof AIError ? e : null;
+      out.push({
+        ...base,
+        ok: false,
+        status: err?.status ?? null,
+        reason: err?.reason ?? null,
+        issues: [],
+        raw: null,
+        ms: Date.now() - started,
+      });
+    }
+  }
+  return out;
+}
+
 export class SchemaError extends Error {
   constructor(readonly issues: string) {
     super('AI response did not match schema');
@@ -352,6 +413,17 @@ export function extractJson(text: string): unknown {
  * Call AI and validate with Zod. On schema failure retry once, telling the model what was
  * wrong; a second failure throws SchemaError (caller falls back).
  */
+/** Where and why a value failed its schema ("tasks.0.priority:invalid_type"): paths and codes only, never values. */
+export function issueCodes(error: z.ZodError): string[] {
+  return error.issues.slice(0, 8).map((x) => `${x.path.join('.') || '(root)'}:${x.code}`);
+}
+
+/** The same providers, starting with the one that just answered (it is up; earlier ones may be busy). */
+function startingWith(providers: readonly AIProvider[], res: AIResponse): readonly AIProvider[] {
+  const i = providers.findIndex((p) => p.name === res.provider && p.model === res.model);
+  return i <= 0 ? providers : [...providers.slice(i), ...providers.slice(0, i)];
+}
+
 export async function generateStructured<T>(
   providers: readonly AIProvider[],
   schema: z.ZodType<T>,
@@ -359,9 +431,12 @@ export async function generateStructured<T>(
   opts: CallOptions = {},
 ): Promise<{ data: T; provider: string; model: string }> {
   let request = req;
+  let order = providers;
   let issues = '';
   for (let i = 0; i < 2; i++) {
-    const res = await callWithFallback(providers, request, opts);
+    const res = await callWithFallback(order, request, opts);
+    // A second try goes back to the provider that answered first, not to a busy one before it.
+    order = startingWith(providers, res);
     let parsed: unknown;
     try {
       parsed = extractJson(res.text);
@@ -376,7 +451,7 @@ export async function generateStructured<T>(
       .slice(0, 5)
       .map((x) => `${x.path.join('.')}: ${x.message}`)
       .join('; ');
-    opts.log?.({ event: 'ai_schema_error', provider: res.provider, attempt: i });
+    opts.log?.({ event: 'ai_schema_error', provider: res.provider, model: res.model, attempt: i, issues: issueCodes(result.error) });
     request = {
       ...req,
       user: `${req.user}\n\nYour previous answer did not match the schema (${issues}). Return ONLY a corrected JSON object.`,

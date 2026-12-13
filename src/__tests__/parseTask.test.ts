@@ -9,6 +9,7 @@ import {
   type AIResponse,
   callWithFallback,
   generateStructured,
+  probeStructured,
   SchemaError,
 } from '../../supabase/functions/_shared/ai-provider.ts';
 import {
@@ -118,6 +119,45 @@ describe('generateStructured', () => {
   it('two schema failures → SchemaError (caller falls back to inbox)', async () => {
     const p = new FakeProvider('gemini', [ok('gemini', { nope: true })]);
     await expect(generateStructured([p], AiParseResponse, { system: 's', user: 'u' }, noSleep)).rejects.toBeInstanceOf(SchemaError);
+  });
+
+  // 13/12: the first model was busy (503 / timeout), the second answered with a bad shape; the
+  // retry went back to the busy model and waited on it again before giving up.
+  it('the schema retry starts with the model that answered, not a busy one before it', async () => {
+    const answer = (obj: unknown): AIResponse => ({ text: JSON.stringify(obj), provider: 'gemini', model: 'lite' });
+    const busy = new FakeProvider('gemini', [new AIError('503', 503, true, 'gemini')], 'busy');
+    const lite = new FakeProvider('gemini', [answer({ tasks: [{ title: '' }] }), answer(valid)], 'lite');
+    const events: Record<string, unknown>[] = [];
+    const res = await generateStructured(
+      [busy, lite],
+      AiParseResponse,
+      { system: 's', user: 'u' },
+      { ...noSleep, log: (e) => events.push(e) },
+    );
+    expect(res.data.tasks).toHaveLength(1);
+    expect(busy.calls).toBe(1);
+    expect(lite.calls).toBe(2);
+    const schemaErr = events.find((e) => e.event === 'ai_schema_error');
+    expect(schemaErr).toMatchObject({ model: 'lite', attempt: 0 });
+    // Paths and codes only: never the values the model sent.
+    expect(schemaErr!.issues).toEqual(expect.arrayContaining(['tasks.0.title:too_small', 'tasks.0.space:invalid_value']));
+  });
+});
+
+describe('probeStructured (health check with a made-up sample)', () => {
+  it('reports per model whether the raw answer passes the schema', async () => {
+    const answer = (model: string, obj: unknown): AIResponse => ({ text: JSON.stringify(obj), provider: 'gemini', model });
+    const good = new FakeProvider('gemini', [answer('good', { tasks: [{ title: 'Họp nhóm', space: 'work', priority: 2 }] })], 'good');
+    const shaky = new FakeProvider('gemini', [answer('shaky', { tasks: [{ title: 'Họp nhóm', space: 'work' }] })], 'shaky');
+    const down = new FakeProvider('gemini', [new AIError('403', 403, false, 'gemini', 'PERMISSION_DENIED')], 'down');
+    const out = await probeStructured([good, shaky, down], AiParseResponse, { system: 's', user: 'u' }, noSleep);
+    expect(out.map((r) => [r.model, r.ok, r.status, r.issues])).toEqual([
+      ['good', true, 200, []],
+      ['shaky', false, 200, ['tasks.0.priority:invalid_type']],
+      ['down', false, 403, []],
+    ]);
+    expect(out[1]!.raw).toContain('Họp nhóm');
+    expect(shaky.calls + good.calls + down.calls).toBe(3); // one call each, no retry or fallback
   });
 });
 
