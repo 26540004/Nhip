@@ -9,7 +9,7 @@
  */
 import { loadHabits } from '../_shared/habits-store.ts';
 import { AIError, generateStructured, SchemaError } from '../_shared/ai-provider.ts';
-import { aiProviders, consumeAiCall, getUser } from '../_shared/context.ts';
+import { aiProvidersFor, consumeAiCall, getUser } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import { AiSplit, normalizeSplit, type SplitContext, splitPrompt, SplitRequest } from '../_shared/split-task-core.ts';
 import { formatIsoTz } from '../_shared/vi-parse.ts';
@@ -47,8 +47,8 @@ Deno.serve(async (req) => {
     collectionName = data?.name ?? null;
   }
 
-  const providers = aiProviders();
-  if (providers.length === 0) return errorResponse('ai_unavailable', 503);
+  const { providers, source } = await aiProvidersFor(user.id);
+  if (providers.length === 0) return errorResponse(source === 'none' ? 'ai_no_key' : 'ai_unavailable', source === 'none' ? 403 : 503);
   if (!(await consumeAiCall(user.id))) return errorResponse('ai_quota', 429);
 
   const ctx: SplitContext = {

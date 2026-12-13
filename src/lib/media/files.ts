@@ -57,12 +57,12 @@ export class UploadError extends Error {
   }
 }
 
-export async function uploadLocal(path: string, uri: string, contentType: string): Promise<void> {
+export async function uploadLocal(path: string, uri: string, contentType: string, bucket: string = BUCKET): Promise<void> {
   const db = requireSupabase();
   if (native) {
     const file = new File(uri);
     if (!file.exists) throw new UploadError('local file missing', true);
-    const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true });
+    const { data, error } = await db.storage.from(bucket).createSignedUploadUrl(path, { upsert: true });
     if (error || !data) throw new UploadError(error?.message ?? 'no upload url', false);
     const res = await file.upload(data.signedUrl, {
       httpMethod: 'PUT',
@@ -74,6 +74,6 @@ export async function uploadLocal(path: string, uri: string, contentType: string
     return;
   }
   const blob = await (await fetch(uri)).blob();
-  const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType, upsert: true });
+  const { error } = await db.storage.from(bucket).upload(path, blob, { contentType, upsert: true });
   if (error) throw new UploadError(error.message, false);
 }

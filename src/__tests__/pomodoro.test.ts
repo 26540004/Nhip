@@ -5,7 +5,10 @@ import {
   formatClock,
   initialTimer,
   isDue,
+  LIMITS,
+  matchPreset,
   nextPhase,
+  POMODORO_PRESETS,
   pause,
   progress,
   remainingMs,
@@ -84,5 +87,21 @@ describe('pomodoro timer', () => {
     expect(formatClock(59_001)).toBe('01:00');
     expect(formatClock(61_000)).toBe('01:01');
     expect(formatClock(90 * MIN)).toBe('90:00');
+  });
+});
+
+describe('pomodoro presets', () => {
+  it('every preset fits the limits of the steppers', () => {
+    for (const { lengths } of POMODORO_PRESETS) {
+      for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
+        expect(clampSetting(key, lengths[key])).toBe(lengths[key]);
+      }
+    }
+  });
+
+  it('knows which preset the current lengths are, and none after a manual change', () => {
+    expect(matchPreset(DEFAULT_POMODORO)).toBe('classic');
+    expect(matchPreset({ focusMin: 52, shortMin: 17, longMin: 30, rounds: 3 })).toBe('desktime');
+    expect(matchPreset({ ...DEFAULT_POMODORO, focusMin: 30 })).toBeNull();
   });
 });

@@ -10,6 +10,9 @@ import { advance, DEFAULT_POMODORO, initialTimer, pause, phaseMs, reset, start, 
 
 export type AmbientSound = 'off' | 'white' | 'rain' | 'leaves' | 'piano';
 export const SOUND_ORDER: AmbientSound[] = ['off', 'white', 'rain', 'leaves', 'piano'];
+/** Sound when a phase ends. */
+export type BellSound = 'soft' | 'wind' | 'wood' | 'bird' | 'off';
+export const BELL_ORDER: BellSound[] = ['soft', 'wind', 'wood', 'bird', 'off'];
 
 interface PomodoroState {
   timer: TimerState;
@@ -30,6 +33,8 @@ interface PomodoroState {
   finishPhase: () => void;
   setTask: (taskId: string | null) => void;
   setSound: (s: AmbientSound) => void;
+  bell: BellSound;
+  setBell: (b: BellSound) => void;
   setVolume: (v: number) => void;
   setQuiet: (q: boolean) => void;
 }
@@ -42,6 +47,7 @@ export const usePomodoroStore = create<PomodoroState>()(
       timer: initialTimer(DEFAULT_POMODORO),
       taskId: null,
       sound: 'off',
+      bell: 'soft',
       volume: 0.5,
       quiet: true,
       finishedTick: 0,
@@ -62,13 +68,14 @@ export const usePomodoroStore = create<PomodoroState>()(
         set((st) => ({ timer: advance(st.timer, settings(), Date.now(), { auto: true }), finishedTick: st.finishedTick + 1 })),
       setTask: (taskId) => set({ taskId }),
       setSound: (sound) => set({ sound }),
+      setBell: (bell) => set({ bell }),
       setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
       setQuiet: (quiet) => set({ quiet }),
     }),
     {
       name: 'nhip-pomodoro-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ timer: s.timer, taskId: s.taskId, sound: s.sound, volume: s.volume, quiet: s.quiet }),
+      partialize: (s) => ({ timer: s.timer, taskId: s.taskId, sound: s.sound, bell: s.bell, volume: s.volume, quiet: s.quiet }),
     },
   ),
 );

@@ -7,7 +7,7 @@
  * The pasted text is sent to the AI once and never stored or logged (counts only).
  */
 import { AIError, generateStructured, SchemaError } from '../_shared/ai-provider.ts';
-import { aiProviders, consumeAiCall, getUser } from '../_shared/context.ts';
+import { aiProvidersFor, consumeAiCall, getUser } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import { AiLearn, LearnRequest, learnPrompt, normalizeLearn } from '../_shared/learn-style-core.ts';
 
@@ -38,8 +38,8 @@ Deno.serve(async (req) => {
   // Privacy mode means note content never goes to AI.
   if (profileRes.data?.ai_privacy_mode) return errorResponse('privacy_mode', 403);
 
-  const providers = aiProviders();
-  if (providers.length === 0) return errorResponse('ai_unavailable', 503);
+  const { providers, source } = await aiProvidersFor(user.id);
+  if (providers.length === 0) return errorResponse(source === 'none' ? 'ai_no_key' : 'ai_unavailable', source === 'none' ? 403 : 503);
   if (!(await consumeAiCall(user.id))) return errorResponse('ai_quota', 429);
 
   const collections = (colsRes.data ?? []) as { id: string; name: string }[];

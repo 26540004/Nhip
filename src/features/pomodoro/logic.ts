@@ -18,6 +18,30 @@ export const DEFAULT_POMODORO: PomodoroSettings = { focusMin: 25, shortMin: 5, l
 
 export const LIMITS = { focusMin: [5, 90], shortMin: [1, 30], longMin: [5, 60], rounds: [2, 8] } as const;
 
+export type PresetId = 'classic' | 'study50' | 'desktime' | 'ultradian';
+export type Lengths = Pick<PomodoroSettings, 'focusMin' | 'shortMin' | 'longMin' | 'rounds'>;
+
+/** One-tap time sets with a known basis (names and reasons live in vi.pomodoroSettings.presets). */
+export const POMODORO_PRESETS: readonly { id: PresetId; lengths: Lengths }[] = [
+  { id: 'classic', lengths: { focusMin: 25, shortMin: 5, longMin: 15, rounds: 4 } },
+  { id: 'study50', lengths: { focusMin: 50, shortMin: 10, longMin: 20, rounds: 3 } },
+  { id: 'desktime', lengths: { focusMin: 52, shortMin: 17, longMin: 30, rounds: 3 } },
+  { id: 'ultradian', lengths: { focusMin: 90, shortMin: 20, longMin: 30, rounds: 2 } },
+];
+
+/** The preset these settings match exactly, if any. */
+export function matchPreset(s: Lengths): PresetId | null {
+  return (
+    POMODORO_PRESETS.find(
+      (p) =>
+        p.lengths.focusMin === s.focusMin &&
+        p.lengths.shortMin === s.shortMin &&
+        p.lengths.longMin === s.longMin &&
+        p.lengths.rounds === s.rounds,
+    )?.id ?? null
+  );
+}
+
 export interface TimerState {
   phase: Phase;
   /** Number of the focus session in the current set (1…rounds). */

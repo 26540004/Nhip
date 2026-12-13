@@ -9,7 +9,7 @@
  */
 import { loadHabits } from '../_shared/habits-store.ts';
 import { AIError, generateStructured, SchemaError } from '../_shared/ai-provider.ts';
-import { aiProviders, consumeAiCall, getUser } from '../_shared/context.ts';
+import { aiProvidersFor, consumeAiCall, getUser } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import { AiExtractResponse, extractPrompt, NoteAiRequest, noteSource } from '../_shared/note-ai-core.ts';
 import { type CollectionRef, finalizeParse } from '../_shared/parse-task-core.ts';
@@ -45,8 +45,8 @@ Deno.serve(async (req) => {
   if (profileRes.data?.ai_privacy_mode) return errorResponse('privacy_mode', 403);
   const tz: string = profileRes.data?.timezone ?? 'Asia/Ho_Chi_Minh';
 
-  const providers = aiProviders();
-  if (providers.length === 0) return errorResponse('ai_unavailable', 503);
+  const { providers, source: keySource } = await aiProvidersFor(user.id);
+  if (providers.length === 0) return errorResponse(keySource === 'none' ? 'ai_no_key' : 'ai_unavailable', keySource === 'none' ? 403 : 503);
 
   const { data: audio } = await db
     .from('attachments')

@@ -47,6 +47,8 @@ export interface ColorTokens {
   workSoft: string;
   /** Faint office-hours band on timelines. */
   workBand: string;
+  /** Faint tint behind today's column in the calendar: enough to find it, never loud. */
+  todayColumn: string;
   success: string;
   warning: string;
   warningSoft: string;
@@ -103,6 +105,7 @@ export const neowColors: ColorTokens = {
   workText: '#FF7DD5',
   workSoft: 'rgba(255,95,203,0.14)',
   workBand: 'rgba(255,95,203,0.05)',
+  todayColumn: 'rgba(185,166,255,0.08)',
   success: '#5EF2C8',
   warning: '#FFD166',
   warningSoft: 'rgba(255,209,102,0.14)',
@@ -158,6 +161,7 @@ export const meiowColors: ColorTokens = {
   workText: '#8A4512',
   workSoft: '#FFEBD6',
   workBand: 'rgba(242,166,90,0.08)',
+  todayColumn: 'rgba(232,93,130,0.06)',
   success: '#3A7535',
   warning: '#8F5E00',
   warningSoft: '#FFF0C7',

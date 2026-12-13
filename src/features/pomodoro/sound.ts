@@ -4,7 +4,7 @@
  * synthesised with Web Audio, so they are on the web version only for now.
  */
 import * as Haptics from 'expo-haptics';
-import type { AmbientSound } from './store';
+import type { AmbientSound, BellSound } from './store';
 
 export const ambientSupported = false;
 
@@ -14,6 +14,12 @@ export function setAmbientVolume(_volume: number): void {}
 
 export function stopAmbient(): void {}
 
-export function chime(): void {
+export function previewAmbient(_name: AmbientSound, _volume: number): boolean {
+  return false;
+}
+
+/** The app has no bell sounds: every bell is the same Taptic pattern ("off" = none). */
+export function chime(bell: BellSound = 'soft'): void {
+  if (bell === 'off') return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 }

@@ -56,7 +56,7 @@ export function PomodoroHost() {
       const ending = st.timer.phase;
       const next = nextPhase(st.timer, usePrefsStore.getState().pomodoro);
       finishPhase();
-      chime();
+      chime(usePomodoroStore.getState().bell);
       const body = ending === 'focus' ? vi.pomodoro.doneFocus(vi.pomodoro.phase[next.phase]) : vi.pomodoro.doneBreak;
       if (Platform.OS === 'web') notifyWeb(vi.pomodoro.title, body);
     };

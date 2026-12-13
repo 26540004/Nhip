@@ -17,7 +17,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { aiProviders, consumeAiCall, getUser, isServiceCall, serviceClient, speechToText } from '../_shared/context.ts';
+import { aiProvidersFor, consumeAiCall, getUser, isServiceCall, serviceClient, speechToText } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import {
   joinTranscript,
@@ -82,6 +82,17 @@ async function processSegment(svc: SupabaseClient, seg: SegmentRow): Promise<voi
     await svc.from('attachments').update({ transcript_status: 'none' }).eq('id', seg.attachment_id);
     return;
   }
+  // The owner's own key, or the project's when they may use it (Whisper is the project's too).
+  const { providers, source } = await aiProvidersFor(seg.user_id, svc);
+  const whisper = source === 'shared' ? speechToText() : null;
+  if (!providers.some((p) => p.supportsAudio) && !whisper) {
+    await release({
+      transcript_status: 'failed',
+      attempts: Math.max(0, seg.attempts - 1),
+      last_error: source === 'none' ? 'ai_no_key' : 'ai_unavailable',
+    });
+    return;
+  }
   if (!(await consumeAiCall(seg.user_id))) {
     await release({ transcript_status: 'failed', attempts: Math.max(0, seg.attempts - 1), last_error: 'ai_quota' });
     return;
@@ -103,7 +114,7 @@ async function processSegment(svc: SupabaseClient, seg: SegmentRow): Promise<voi
   try {
     const out = await transcribeSegment(
       { bytes, mime: seg.mime, startOffsetSec: Number(seg.start_offset_sec), durationSec: Number(seg.duration_sec) },
-      { providers: aiProviders(), whisper: speechToText(), opts: { retries: 0, timeoutMs: 90_000, log: (e) => log(FN, e) } },
+      { providers, whisper, opts: { retries: 0, timeoutMs: 90_000, log: (e) => log(FN, e) } },
     );
     await release({ transcript_status: 'done', transcript_json: out.lines, last_error: null });
     log(FN, {
@@ -177,7 +188,8 @@ async function maybeFinalize(svc: SupabaseClient, attachmentId: string, forceSum
     title = note?.title || title;
   }
   try {
-    const { summary, provider } = await summarize(aiProviders(), 'recording', title, text, { log: (e) => log(FN, e) });
+    const { providers } = await aiProvidersFor(att.user_id, svc);
+    const { summary, provider } = await summarize(providers, 'recording', title, text, { log: (e) => log(FN, e) });
     await svc.from('attachments').update({ summary_json: summary }).eq('id', attachmentId);
     log(FN, { event: 'summary_done', provider, points: summary.main_points.length, homework: summary.homework.length });
   } catch (e) {
@@ -316,7 +328,10 @@ Deno.serve(async (req) => {
   }
   if (att.audio_deleted_at && action !== 'summarize') return errorResponse('audio_deleted', 409);
   if (await privacyOn(svc, user.id)) return errorResponse('privacy_mode', 403);
-  if (aiProviders().filter((p) => p.supportsAudio).length === 0 && !speechToText()) return errorResponse('ai_unavailable', 503);
+  const chain = await aiProvidersFor(user.id, svc);
+  if (!chain.providers.some((p) => p.supportsAudio) && !(chain.source === 'shared' && speechToText())) {
+    return errorResponse(chain.source === 'none' ? 'ai_no_key' : 'ai_unavailable', chain.source === 'none' ? 403 : 503);
+  }
 
   const now = new Date().toISOString();
   if (action === 'start') {

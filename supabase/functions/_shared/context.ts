@@ -65,6 +65,31 @@ export function aiProviders(models?: readonly string[]): AIProvider[] {
   return list;
 }
 
+/** Gemini models (GEMINI_MODEL or the defaults) with a given key. */
+export function geminiChain(key: string): AIProvider[] {
+  return geminiModels(env('GEMINI_MODEL')).map((m) => new GeminiProvider(key, m, fetch, env('GEMINI_BASE_URL')));
+}
+
+/** Whose key a user's AI request runs on: their own, the project's, or nobody's. */
+export type AiSource = 'own' | 'shared' | 'none';
+
+/**
+ * The provider chain for one user. A key of their own (Cài đặt › Khoá AI, kept in Vault) always
+ * wins. Without one, admins — and everyone when app_config.ai_shared is on — use the project's
+ * key (GEMINI_API_KEY, Groq); everyone else gets no AI and the app explains how to add a key.
+ * Before migration 015 is applied the RPCs fail and everyone keeps using the project's key.
+ */
+export async function aiProvidersFor(
+  userId: string,
+  svc: SupabaseClient = serviceClient(),
+): Promise<{ providers: AIProvider[]; source: AiSource }> {
+  const own = await svc.rpc('read_user_ai_key', { p_user: userId });
+  if (!own.error && typeof own.data === 'string' && own.data) return { providers: geminiChain(own.data), source: 'own' };
+  const shared = await svc.rpc('may_use_shared_ai', { p_user: userId });
+  if (shared.error || shared.data === true) return { providers: aiProviders(), source: 'shared' };
+  return { providers: [], source: 'none' };
+}
+
 /** Groq Whisper speech-to-text, the transcription fallback (model id only from env). */
 export function speechToText(): WhisperTranscriber | null {
   const key = env('GROQ_API_KEY');

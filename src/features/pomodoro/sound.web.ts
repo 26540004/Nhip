@@ -1,9 +1,9 @@
 /**
  * Pomodoro sounds in the browser, synthesised with Web Audio (no files to download):
  * white noise, rain (filtered noise), rustling leaves (slowly breathing brown noise), soft
- * random piano notes, and a two-note chime when a phase ends.
+ * random piano notes, and a choice of bells when a phase ends.
  */
-import type { AmbientSound } from './store';
+import type { AmbientSound, BellSound } from './store';
 
 export const ambientSupported =
   typeof window !== 'undefined' && !!(window.AudioContext ?? (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext);
@@ -14,6 +14,9 @@ let src: AudioBufferSourceNode | null = null;
 let lfo: OscillatorNode | null = null;
 let pianoTimer: ReturnType<typeof setInterval> | null = null;
 let current: AmbientSound = 'off';
+/** A focus session is playing its sound (previews then leave it alone). */
+let live = false;
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
 
 function ctx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -59,9 +62,34 @@ export function stopAmbient(): void {
   src = lfo = out = null;
   pianoTimer = null;
   current = 'off';
+  live = false;
 }
 
+/** The session's background sound (PomodoroHost). Cancels a preview that was about to stop. */
 export function playAmbient(name: AmbientSound, volume: number): void {
+  if (previewTimer) clearTimeout(previewTimer);
+  previewTimer = null;
+  start(name, volume);
+  live = name !== 'off';
+}
+
+/**
+ * Let the user hear a background sound for a few seconds (sound menu). While a session is
+ * playing its own sound nothing happens: picking a sound then changes it straight away.
+ * Returns whether the preview plays.
+ */
+export function previewAmbient(name: AmbientSound, volume: number, ms = 4000): boolean {
+  if (live || name === 'off') return false;
+  if (previewTimer) clearTimeout(previewTimer);
+  start(name, volume);
+  previewTimer = setTimeout(() => {
+    previewTimer = null;
+    if (!live) stopAmbient();
+  }, ms);
+  return true;
+}
+
+function start(name: AmbientSound, volume: number): void {
   if (name === current && out) {
     setAmbientVolume(volume);
     return;
@@ -125,22 +153,30 @@ export function setAmbientVolume(volume: number): void {
   if (out) out.gain.value = volume;
 }
 
-/** Two soft notes: the phase is over. */
-export function chime(): void {
+/** One enveloped tone: frequency (or a sweep from→to), start offset, peak level, length. */
+function tone(a: AudioContext, type: OscillatorType, from: number, to: number, at: number, peak: number, len: number): void {
+  const t = a.currentTime + at;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + len * 0.6);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + Math.min(0.02, len / 4));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g);
+  g.connect(a.destination);
+  o.start(t);
+  o.stop(t + len + 0.05);
+}
+
+/** The phase is over: soft bell (two notes), wind chime, wooden taps or a bird call. */
+export function chime(bell: BellSound = 'soft'): void {
+  if (bell === 'off') return;
   const a = ctx();
   if (!a) return;
-  [659.3, 880].forEach((f, i) => {
-    const t = a.currentTime + i * 0.28;
-    const o = a.createOscillator();
-    const g = a.createGain();
-    o.type = 'sine';
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
-    o.connect(g);
-    g.connect(a.destination);
-    o.start(t);
-    o.stop(t + 1.3);
-  });
+  if (bell === 'soft') [659.3, 880].forEach((f, i) => tone(a, 'sine', f, f, i * 0.28, 0.25, 1.2));
+  if (bell === 'wind') [1046.5, 880, 784, 659.3, 784].forEach((f, i) => tone(a, 'triangle', f, f, i * 0.13, 0.16, 2.4));
+  if (bell === 'wood') [0, 0.2, 0.4].forEach((at) => tone(a, 'sine', 640, 420, at, 0.45, 0.09));
+  if (bell === 'bird') [0, 0.16, 0.5, 0.66].forEach((at, i) => tone(a, 'sine', i % 2 ? 2600 : 2300, i % 2 ? 3400 : 3900, at, 0.12, 0.11));
 }

@@ -149,7 +149,7 @@ export function CalendarScreen() {
               key={d}
               accessibilityRole="button"
               onPress={() => (setAnchor(d), setView('day'))}
-              style={[styles.dayHead, { width: colW }]}
+              style={[styles.dayHead, { width: colW }, isToday && { backgroundColor: colors.todayColumn }]}
             >
               <AppText variant="meta" tone={isToday ? 'primary' : 'muted'}>
                 {vi.weekdaysShort[weekdayOfKey(d)]}
@@ -178,8 +178,16 @@ export function CalendarScreen() {
                 const d1 = localToInstant(d, 1440, tz);
                 const within = <T extends { start: number; end: number }>(list: T[]) => list.filter((x) => x.end > d0 && x.start < d1);
                 const now = clock;
+                const isToday = d === dateKeyOf(clock, tz);
                 return (
-                  <View key={d} style={[styles.col, { width: colW, height: totalH, borderLeftColor: colors.border }]}>
+                  <View
+                    key={d}
+                    style={[
+                      styles.col,
+                      { width: colW, height: totalH, borderLeftColor: colors.border },
+                      isToday && { backgroundColor: colors.todayColumn },
+                    ]}
+                  >
                     {Array.from({ length: 24 - START_HOUR }, (_, i) => (
                       <View key={i} style={[styles.hourLine, { top: i * HOUR_H, borderTopColor: colors.border }]} />
                     ))}
@@ -451,7 +459,7 @@ const styles = StyleSheet.create({
   },
   controls: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.sm },
   dayHeader: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.xs, marginHorizontal: spacing.sm },
-  dayHead: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+  dayHead: { alignItems: 'center', minHeight: 44, justifyContent: 'center', borderTopLeftRadius: 12, borderTopRightRadius: 12 },
   hourLabel: { position: 'absolute', left: 4 },
   col: { borderLeftWidth: StyleSheet.hairlineWidth, position: 'relative' },
   hourLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },

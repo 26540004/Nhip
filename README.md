@@ -21,6 +21,7 @@ Ba vấn đề cốt lõi: dồn quá nhiều việc vào một ngày → giới
 | **6. Hoàn thiện** | Onboarding 5 bước, Cài đặt đầy đủ (giờ hành chính, thời khóa biểu + ngoại lệ, khung giờ học, sức chứa, dữ liệu), xuất dữ liệu .zip, "✦ Chia nhỏ việc này" (`split-task`), script seed, icon riêng, rà soát giao diện/trợ năng/ngoại tuyến, QA lập lịch trên dữ liệu seed | ✅ Xong (còn QA trên iPhone thật — xem mục "Đã kiểm chứng") |
 | **7. Nhịp hiểu về bạn** | Hồ sơ thói quen (tỉ lệ thời gian thật/dự kiến, giờ hay làm, từ viết tắt, các lần sửa AI) dùng cho mọi hàm AI; 3 cách khởi động nhanh (2 câu hỏi, nhập ghi chú cũ qua `learn-style`, sửa trực tiếp); cài web như ứng dụng (PWA) | ✅ Xong |
 | **8. Claude tự sửa lỗi** | Chỉ admin: báo lỗi đã lược thông tin cá nhân → issue GitHub (kho riêng tư) → Claude Code (gói Pro) sửa và mở PR → duyệt → CI → tự triển khai. Âm thanh tự xoá 14 ngày sau khi chép lời | ✅ Xong (cần cài đặt một lần, xem mục dưới) |
+| **9. Người dùng thử** | Góp ý / Báo lỗi cho mọi người (tin nhắn + ảnh chụp, bucket riêng `feedback`, tối đa 20 lần/ngày; admin xem và đánh dấu trong Cài đặt), khoá Gemini riêng cho từng người (`ai-key`, Vault, chỉ hiện 4 ký tự cuối; người chưa có khoá không dùng khoá của Nhịp trừ khi admin bật), Pomodoro (thanh menu, âm thanh nền, chuông, bộ thời gian gợi ý), tô cột hôm nay ở Lịch | ✅ Xong |
 
 
 ---
@@ -364,6 +365,7 @@ cd scripts/db-check && npm install && npm run check   # migrations + RLS trên P
    npx supabase functions deploy split-task
    npx supabase functions deploy learn-style
    npx supabase functions deploy report-error
+   npx supabase functions deploy ai-key
    ```
    Lấy key Gemini miễn phí tại aistudio.google.com, key Groq tại console.groq.com. `GEMINI_MODEL` có thể bỏ trống: hàm dùng lần lượt các model Flash miễn phí trong `DEFAULT_GEMINI_MODELS` (`_shared/ai-provider.ts`); model không tồn tại hoặc hết lượt miễn phí trong ngày thì tự chuyển model kế. Muốn chọn khác thì ghi một hoặc nhiều id, cách nhau dấu phẩy (model phải nhận được âm thanh). `GROQ_MODEL` là một model chat hỗ trợ JSON mode; `GROQ_STT_MODEL` là model Whisper của Groq (dự phòng phiên âm, bỏ trống = không dự phòng).
 
@@ -378,7 +380,7 @@ Bucket lưu trữ `attachments` được tạo ở chế độ **private**; file
 | `EXPO_PUBLIC_SUPABASE_URL` | `.env` / EAS | công khai |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | `.env` / EAS | công khai, RLS bảo vệ dữ liệu |
 | `EAS_PROJECT_ID` | `.env` / EAS | sau `eas init` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | `supabase secrets set` | model Flash miễn phí mới nhất, không hardcode |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | `supabase secrets set` | khoá của Nhịp: cho admin, và cho mọi người khi admin bật "Cho người chưa có khoá dùng khoá của Nhịp" (`app_config.ai_shared`, migration 015). Mỗi người có thể thêm khoá Gemini riêng trong Cài đặt › Khoá AI của bạn (lưu trong Vault qua hàm `ai-key`; app chỉ thấy 4 ký tự cuối) |
 | `GROQ_API_KEY`, `GROQ_MODEL` | `supabase secrets set` | dự phòng cho tác vụ văn bản |
 | `GROQ_STT_MODEL` | `supabase secrets set` | model Whisper của Groq — dự phòng phiên âm (tùy chọn) |
 | `GEMINI_BASE_URL`, `GROQ_BASE_URL` | `supabase secrets set` | tùy chọn, khi đi qua API gateway/proxy |

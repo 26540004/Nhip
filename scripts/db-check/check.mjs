@@ -25,9 +25,11 @@ create role anon nologin; create role authenticated nologin; create role service
 create schema auth; create table auth.users (id uuid primary key, raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to authenticated, anon, service_role; grant execute on function auth.uid() to authenticated, anon, service_role;
-create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
+create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner_id text, metadata jsonb);
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name, '/') $$;
+alter table storage.objects enable row level security; grant usage on schema storage to authenticated, anon, service_role;
+grant select, insert, update, delete on storage.objects to authenticated; grant execute on function storage.foldername(text) to authenticated;
 create schema vault; create table vault.secrets (id uuid primary key default gen_random_uuid(), name text, secret text, description text);
 create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
 create function vault.create_secret(s text, n text default null, d text default null) returns uuid language sql as $$ insert into vault.secrets(name, secret, description) values (n, s, d) returning id $$;
@@ -221,6 +223,85 @@ if (!process.exitCode) {
   const [future] = await q(`select has_table_privilege('authenticated', 'public.zz_future', 'select,insert,update,delete') auth, has_table_privilege('anon', 'public.zz_future', 'select') anon`);
   check(future.auth && !future.anon, 'tables added later: rights for authenticated, none for anon');
   await q('drop table public.zz_future');
+
+  // Góp ý / Báo lỗi (migration 014): sender and admins read it, only admins change the status.
+  await q('insert into app_admins(user_id) values ($1) on conflict do nothing', [C]);
+  const fid = await as(A, async () => {
+    const [row] = await q(`insert into feedback(kind, message, platform, route) values ('bug', 'Nút lưu không chạy', 'web', '/settings') returning id`);
+    check((await q('select count(*)::int n from feedback'))[0].n === 1, 'feedback: the sender reads their own message');
+    check(await fails(`insert into feedback(user_id, kind, message) values ($1, 'idea', 'x')`, [B]), 'feedback: cannot send as someone else');
+    check(await fails(`insert into feedback(kind, message, status) values ('idea', 'x', 'done')`), 'feedback: a new message cannot pre-set its status');
+    check(await fails(`insert into feedback(kind, message) values ('idea', '   ')`), 'feedback: an empty message is refused');
+    await q(`update feedback set status = 'done'`);
+    check((await q('select status from feedback'))[0].status === 'new', 'feedback: the sender cannot change the status');
+    return row.id;
+  });
+  await q(`insert into feedback(id, user_id, kind, message) values ($1, $2, 'bug', 'Nút lưu không chạy')`, [fid, A]);
+  await as(B, async () => {
+    check((await q('select count(*)::int n from feedback'))[0].n === 0, 'feedback: another user cannot read it');
+    check((await q('select count(*)::int n from feedback_senders()'))[0].n === 0, 'feedback: senders list is empty for non-admins');
+  });
+  await as(C, async () => {
+    check((await q('select count(*)::int n from feedback'))[0].n === 1, 'feedback: the admin reads every message');
+    await q(`update feedback set status = 'read' where id = $1`, [fid]);
+    check((await q('select status from feedback where id = $1', [fid]))[0].status === 'read', 'feedback: the admin marks it read');
+    check(await fails(`update feedback set message = 'sửa' where id = $1`, [fid]), 'feedback: nobody edits the message');
+    const senders = await q('select display_name from feedback_senders()');
+    check(senders.length === 1 && senders[0].display_name === 'An', 'feedback: the admin sees the sender name, not the email');
+  });
+  check(!(await q(`select has_table_privilege('anon', 'public.feedback', 'select') v`))[0].v, 'feedback: anon has no access');
+  await as(A, async () => {
+    for (let i = 0; i < 19; i++) await q(`insert into feedback(kind, message) values ('idea', 'ý ' || $1)`, [String(i)]);
+    check(await fails(`insert into feedback(kind, message) values ('idea', 'thêm nữa')`), 'feedback: at most 20 messages a day');
+  });
+  const shot = (uid) => `${uid}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg`;
+  await as(A, async () => {
+    check(!(await fails(`insert into storage.objects(bucket_id, name) values ('feedback', $1)`, [shot(A)])), 'feedback screenshot: upload into own folder');
+    check(await fails(`insert into storage.objects(bucket_id, name) values ('feedback', $1)`, [shot(B)]), 'feedback screenshot: not into another user folder');
+  });
+  await q(`insert into storage.objects(bucket_id, name) values ('feedback', $1)`, [shot(A)]);
+  await as(B, async () => check((await q(`select count(*)::int n from storage.objects where bucket_id = 'feedback'`))[0].n === 0, 'feedback screenshot: hidden from other users'));
+  await as(C, async () => check((await q(`select count(*)::int n from storage.objects where bucket_id = 'feedback'`))[0].n === 1, 'feedback screenshot: visible to the admin'));
+  check((await q(`select public from storage.buckets where id = 'feedback'`))[0].public === false, 'feedback bucket is private');
+
+  // Own AI keys (migration 015): only the service role reads or writes a key; the app sees last4.
+  const asService = async (fn) => {
+    await c.query('begin'); await c.query('set local role service_role');
+    try { return await fn(); } finally { await c.query('commit'); }
+  };
+  await as(A, async () => {
+    check(await fails(`select store_user_ai_key($1, 'AQ.fake-key-1234', '1234')`, [A]), 'ai key: a user cannot store a key directly');
+    check(await fails(`select read_user_ai_key($1)`, [A]), 'ai key: a user cannot read a key back');
+  });
+  await asService(() => q(`select store_user_ai_key($1, 'AQ.fake-key-1234', '1234')`, [A]));
+  await asService(() => q(`select store_user_ai_key($1, 'AQ.fake-key-5678', '5678')`, [A]));
+  const aiSecrets = async (uid) => (await q(`select count(*)::int n from vault.secrets where name = 'ai_key_' || $1`, [uid]))[0].n;
+  check((await aiSecrets(A)) === 1, 'ai key: replacing a key keeps one Vault secret');
+  check((await asService(() => q('select read_user_ai_key($1) k', [A])))[0].k === 'AQ.fake-key-5678', 'ai key: the server reads the newest key');
+  await as(A, async () => {
+    const rows = await q('select last4 from user_ai_keys');
+    check(rows.length === 1 && rows[0].last4 === '5678', 'ai key: the owner sees only the last 4 characters');
+    check(await fails('select secret_id from user_ai_keys'), 'ai key: the Vault id stays hidden');
+  });
+  await as(B, async () => check((await q('select count(*)::int n from user_ai_keys'))[0].n === 0, 'ai key: other users see nothing'));
+  await asService(() => q('select delete_user_ai_key($1)', [A]));
+  check((await aiSecrets(A)) === 0 && (await q('select count(*)::int n from user_ai_keys'))[0].n === 0, 'ai key: removing it deletes the Vault secret');
+  await asService(() => q(`select store_user_ai_key($1, 'AQ.fake-key-9999', '9999')`, [B]));
+  await q('delete from auth.users where id = $1', [B]);
+  check((await aiSecrets(B)) === 0, 'ai key: leaving Nhịp deletes the Vault secret');
+  const shared = async (uid) => (await asService(() => q('select may_use_shared_ai($1) v', [uid])))[0].v;
+  check((await shared(A)) === false && (await shared(C)) === true, 'ai key: without a key only admins use the project key');
+  await as(A, async () => {
+    await q('update app_config set ai_shared = true');
+    check((await q('select ai_shared from app_config'))[0].ai_shared === false, 'ai key: a non-admin cannot open the shared key');
+  });
+  await as(C, async () => {
+    await q('update app_config set ai_shared = true');
+    check((await q('select ai_shared from app_config'))[0].ai_shared === true, 'ai key: the admin can switch sharing on');
+  });
+  await q('update app_config set ai_shared = true');
+  check((await shared(A)) === true, 'ai key: the admin can let everyone use the project key');
+  check(!(await q(`select has_table_privilege('anon', 'public.app_config', 'select') v`))[0].v, 'app_config: anon has no access');
 }
 
 } catch (e) { console.log('FAIL exception', e.message); process.exitCode = 1; }

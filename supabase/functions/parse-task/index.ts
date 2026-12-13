@@ -17,7 +17,7 @@
  */
 import { AIError, checkProviders, generateStructured, isModelId, probeStructured, SchemaError } from '../_shared/ai-provider.ts';
 import { loadHabits } from '../_shared/habits-store.ts';
-import { aiProviders, consumeAiCall, getUser, isServiceCall } from '../_shared/context.ts';
+import { aiProviders, aiProvidersFor, consumeAiCall, getUser, isServiceCall } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import {
   AiParseResponse,
@@ -93,8 +93,8 @@ Deno.serve(async (req) => {
     ? enabled.map((h) => `${WEEKDAYS_VI[h.weekday]} ${h.start_time.slice(0, 5)}–${h.end_time.slice(0, 5)}`).join(', ')
     : 'không có';
 
-  const providers = aiProviders();
-  if (providers.length === 0) return errorResponse('ai_unavailable', 503, 'no provider configured');
+  const { providers, source } = await aiProvidersFor(user.id);
+  if (providers.length === 0) return errorResponse(source === 'none' ? 'ai_no_key' : 'ai_unavailable', source === 'none' ? 403 : 503);
 
   if (!(await consumeAiCall(user.id))) return errorResponse('ai_quota', 429);
 

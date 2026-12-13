@@ -174,6 +174,8 @@ function AppNavigator({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/appearance" />
         <Stack.Screen name="settings/pomodoro" />
+        <Stack.Screen name="settings/feedback" />
+        <Stack.Screen name="settings/ai-key" />
         <Stack.Screen name="settings/collections" />
         <Stack.Screen name="settings/google" />
         <Stack.Screen name="settings/reminders" />

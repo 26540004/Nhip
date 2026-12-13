@@ -18,6 +18,8 @@ export type ErrorCode =
   | 'bad_request'
   | 'ai_unavailable'
   | 'ai_quota'
+  /** The user has no AI key of their own and may not use the project's (Cài đặt › Khoá AI). */
+  | 'ai_no_key'
   | 'privacy_mode'
   | 'audio_deleted'
   | 'not_admin'

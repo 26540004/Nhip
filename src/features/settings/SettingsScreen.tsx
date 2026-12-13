@@ -13,6 +13,8 @@ import { useNow } from '../../hooks/useNow';
 import { vi } from '../../i18n/vi';
 import { useHabits } from '../../lib/api/habits';
 import { useIsAdmin } from '../../lib/errors/useAdmin';
+import { useAllFeedback } from '../../lib/api/feedback';
+import { useMyAiKey } from '../../lib/api/aiKey';
 import { useUpdateProfile } from '../../lib/api/mutations';
 import { useCollections, useGoogleConnection, useSettings } from '../../lib/api/queries';
 import { queryClient } from '../../lib/api/queryClient';
@@ -37,6 +39,8 @@ export function SettingsScreen() {
   const updateProfile = useUpdateProfile();
   const habits = useHabits().data;
   const isAdmin = useIsAdmin().data === true;
+  const newFeedback = (useAllFeedback(isAdmin).data ?? []).filter((f) => f.status === 'new').length;
+  const myKey = useMyAiKey().data ?? null;
   const s = settings.data;
   const profile = s?.profile;
   // The counter resets per local day (see consume_ai_call).
@@ -167,6 +171,18 @@ export function SettingsScreen() {
           title={vi.habits.title}
           summary={habits ? vi.habits.rowSummary(habits.profile.completedSample, habits.vocab.length) : null}
           onPress={() => router.push('/settings/habits')}
+        />
+        <SettingsRow
+          icon="chatbubble-ellipses-outline"
+          title={vi.feedback.title}
+          summary={isAdmin ? vi.feedback.rowSummaryAdmin(newFeedback) : vi.feedback.rowSummary}
+          onPress={() => router.push('/settings/feedback')}
+        />
+        <SettingsRow
+          icon="key-outline"
+          title={vi.aiKey.title}
+          summary={myKey ? vi.aiKey.rowOwn(myKey.last4) : isAdmin ? vi.aiKey.rowShared : vi.aiKey.rowNone}
+          onPress={() => router.push('/settings/ai-key')}
         />
         <Card>
           <AppText variant="meta" tone="muted">

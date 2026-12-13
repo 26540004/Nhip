@@ -26,7 +26,8 @@ import { primeAudio } from '../../lib/sound';
 import { floatingSupported, openFloating } from './floating';
 import { formatClock, progress, remainingMs } from './logic';
 import { ambientSupported } from './sound';
-import { SOUND_ORDER, usePomodoroStore } from './store';
+import { SoundSheet } from './SoundSheet';
+import { usePomodoroStore } from './store';
 
 const p = vi.pomodoro;
 
@@ -40,6 +41,8 @@ export function PomodoroScreen() {
   const now = useNow(st.timer.running ? 500 : 60_000);
   // Time the task picker was opened: its suggestion order is computed for that moment.
   const [pickAt, setPickAt] = useState<number | null>(null);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const soundSummary = p.soundSummary(ambientSupported ? p.sounds[st.sound] : p.sounds.off, p.bells[st.bell]);
   const picking = pickAt != null;
   const setPicking = (open: boolean) => setPickAt(open ? Date.now() : null);
   const { timer } = st;
@@ -152,39 +155,20 @@ export function PomodoroScreen() {
       </View>
 
       <View style={[styles.list, { borderTopColor: colors.divider }]}>
-        <View style={[styles.row, { borderBottomColor: colors.divider }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={p.soundMenuLabel(soundSummary)}
+          onPress={() => setSoundOpen(true)}
+          style={({ pressed }) => [styles.row, { borderBottomColor: colors.divider, opacity: pressed ? 0.75 : 1 }]}
+        >
           <AppText variant="body" weight="medium" tone="heading" style={styles.flex}>
-            {p.sound}
+            {p.soundMenu}
           </AppText>
-          {ambientSupported ? (
-            <Chip
-              label={p.sounds[st.sound]}
-              icon="chevron-forward"
-              selected={st.sound !== 'off'}
-              accessibilityLabel={p.soundLabel(p.sounds[st.sound])}
-              onPress={() => {
-                primeAudio();
-                st.setSound(SOUND_ORDER[(SOUND_ORDER.indexOf(st.sound) + 1) % SOUND_ORDER.length]!);
-              }}
-            />
-          ) : (
-            <AppText variant="meta" tone="muted" style={styles.note}>
-              {p.soundWebOnly}
-            </AppText>
-          )}
-        </View>
-        {ambientSupported && st.sound !== 'off' && (
-          <View style={[styles.row, { borderBottomColor: colors.divider }]}>
-            <AppText variant="secondary" tone="muted" style={styles.flex}>
-              {p.volume}
-            </AppText>
-            <View style={styles.inline}>
-              {p.volumes.map((v) => (
-                <Chip key={v.label} label={v.label} selected={Math.abs(st.volume - v.value) < 0.05} onPress={() => st.setVolume(v.value)} />
-              ))}
-            </View>
-          </View>
-        )}
+          <AppText variant="secondary" tone="muted" numberOfLines={1} style={styles.shrink}>
+            {soundSummary}
+          </AppText>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
         <View style={[styles.row, { borderBottomColor: colors.divider }]}>
           <View style={styles.flex}>
             <AppText variant="body" weight="medium" tone="heading">
@@ -261,12 +245,14 @@ export function PomodoroScreen() {
           />
         )}
       </Sheet>
+      <SoundSheet visible={soundOpen} onClose={() => setSoundOpen(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1, maxWidth: 200, textAlign: 'right' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   ringWrap: { alignSelf: 'center', marginTop: spacing.lg },
   clock: { fontSize: 56, lineHeight: 62 },

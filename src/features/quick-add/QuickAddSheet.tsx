@@ -64,6 +64,7 @@ export function QuickAddSheet() {
   const [focused, setFocused] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [needsKey, setNeedsKey] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [url, setUrl] = useState<string | null>(null);
   const [sourceText, setSourceText] = useState('');
@@ -106,6 +107,7 @@ export function QuickAddSheet() {
       setUrl(res.url);
     } catch (e) {
       const msg = errorMessage(e);
+      setNeedsKey(e instanceof ApiError && e.code === 'ai_no_key');
       setFailure(e instanceof ApiError && e.code === 'offline' ? `${msg}. ${vi.quickAdd.aiFailed}` : `${msg} ${vi.quickAdd.aiFailed}`);
     } finally {
       setParsing(false);
@@ -219,6 +221,9 @@ export function QuickAddSheet() {
             <AppText variant="secondary" tone="warning" accessibilityRole="alert">
               {failure}
             </AppText>
+          )}
+          {failure && needsKey && (
+            <Button label={vi.aiKey.addKey} icon="key-outline" variant="secondary" onPress={() => router.push('/settings/ai-key')} />
           )}
           <View style={styles.actions}>
             {failure ? (

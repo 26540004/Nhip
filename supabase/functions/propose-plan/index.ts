@@ -11,7 +11,7 @@
  */
 import { AIError, generateStructured, SchemaError } from '../_shared/ai-provider.ts';
 import { loadHabits } from '../_shared/habits-store.ts';
-import { aiProviders, consumeAiCall, getUser, serviceClient } from '../_shared/context.ts';
+import { aiProvidersFor, consumeAiCall, getUser, serviceClient } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import { viCore } from '../_shared/planning/strings.ts';
 import type { Weekday } from '../_shared/planning/tz.ts';
@@ -125,7 +125,8 @@ Deno.serve(async (req) => {
   let ai: AiPlanResponse | null = null;
   let provider: string | null = null;
   let model: string | null = null;
-  const providers = aiProviders();
+  // A user without an AI key of their own (and no shared key) still gets the rule-based plan.
+  const { providers } = await aiProvidersFor(user.id);
   if (providers.length && (await consumeAiCall(user.id))) {
     try {
       const res = await generateStructured(providers, AiPlanSchema, buildPlanPrompt(pc, input), {

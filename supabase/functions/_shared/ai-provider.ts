@@ -62,6 +62,7 @@ const KNOWN_MESSAGES: readonly [RegExp, string][] = [
   [/caller does not have permission/i, 'CALLER_NOT_PERMITTED'],
   [/unregistered callers/i, 'API_KEY_MISSING'],
   [/(no longer|not) available to new users/i, 'MODEL_NOT_FOR_NEW_USERS'],
+  [/free tier is not available/i, 'FREE_TIER_UNAVAILABLE'],
   [/missing a valid API key/i, 'API_KEY_MISSING'],
   [/API key not valid/i, 'API_KEY_INVALID'],
   [/API key expired/i, 'API_KEY_EXPIRED'],
