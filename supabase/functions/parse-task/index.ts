@@ -1,9 +1,12 @@
 /**
  * parse-task — Vietnamese natural-language Quick Add → structured task previews.
  *
- * POST { text } with the user's JWT. Responses:
- *  200 { tasks: ParsedTask[], url, provider }
- *  401 unauthorized · 400 bad_request · 429 ai_quota · 503 ai_unavailable (client saves to inbox as "Chưa phân tích")
+ * POST { text, image? } with the user's JWT. `image` = { mime_type, data (base64) }: a picture the user
+ * chose to have read (screenshot from Ghi nhanh / Thêm nhanh); `text` is then their note and may be empty.
+ * Responses:
+ *  200 { tasks: ParsedTask[], url, provider } — with a picture, tasks may be [] (nothing to do in it)
+ *  401 unauthorized · 400 bad_request · 403 privacy_mode (pictures never go to AI in privacy mode)
+ *  429 ai_quota · 503 ai_unavailable (client saves to inbox as "Chưa phân tích")
  *
  * Service call (service key or cron token, e.g. `select invoke_edge_function('parse-task','{}')`):
  * AI health check → 200 { ok, results: [{ provider, model, ok, status, reason, ms }] }. One tiny
@@ -13,13 +16,15 @@
  * (issues = paths and codes) — for checking a model, never with real user text.
  *
  * Privacy: the text typed into Quick Add is a task title, which privacy mode allows
- * (titles, durations, deadlines, times). Note content is never read here. Content is never logged.
+ * (titles, durations, deadlines, times). A picture is content, so privacy mode refuses it.
+ * Note content is never read here. Content (text or picture) is never logged or stored.
  */
 import { AIError, checkProviders, generateStructured, isModelId, probeStructured, SchemaError } from '../_shared/ai-provider.ts';
 import { loadHabits } from '../_shared/habits-store.ts';
 import { aiProviders, aiProvidersFor, consumeAiCall, getUser, isServiceCall } from '../_shared/context.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import {
+  AiParseImageResponse,
   AiParseResponse,
   buildPrompt,
   type CollectionRef,
@@ -93,6 +98,8 @@ Deno.serve(async (req) => {
     ? enabled.map((h) => `${WEEKDAYS_VI[h.weekday]} ${h.start_time.slice(0, 5)}–${h.end_time.slice(0, 5)}`).join(', ')
     : 'không có';
 
+  if (body.image && profileRes.data?.ai_privacy_mode) return errorResponse('privacy_mode', 403);
+
   const { providers, source } = await aiProvidersFor(user.id);
   if (providers.length === 0) return errorResponse(source === 'none' ? 'ai_no_key' : 'ai_unavailable', source === 'none' ? 403 : 503);
 
@@ -111,16 +118,31 @@ Deno.serve(async (req) => {
     collections,
     officeHoursSummary,
     habitsText: habits.prompt('parse'),
+    image: Boolean(body.image),
   });
+  const image = body.image ? { mimeType: body.image.mime_type, base64: body.image.data } : undefined;
 
   try {
-    const res = await generateStructured(providers, AiParseResponse, prompt, {
-      // Parsing answers are short (1–3 s); a model that is still silent after 10 s is busy.
-      timeoutMs: 10_000,
-      log: (e) => log(FN, e),
-    });
+    const res = await generateStructured(
+      providers,
+      image ? AiParseImageResponse : AiParseResponse,
+      { ...prompt, image },
+      {
+        // Parsing answers are short (1–3 s); a model that is still silent after 10 s is busy.
+        // Reading a picture takes longer.
+        timeoutMs: image ? 30_000 : 10_000,
+        log: (e) => log(FN, e),
+      },
+    );
     const out = finalizeParse(res.data, { text: rest, now, tz, collections, url, provider: res.provider, alias: habits.alias });
-    log(FN, { event: 'done', provider: res.provider, tasks: out.tasks.length, chars: body.text.length, ms: Date.now() - started });
+    log(FN, {
+      event: 'done',
+      provider: res.provider,
+      tasks: out.tasks.length,
+      chars: body.text.length,
+      image_kb: image ? Math.round((image.base64.length * 3) / 4 / 1024) : 0,
+      ms: Date.now() - started,
+    });
     return json(out);
   } catch (e) {
     const kind = e instanceof SchemaError ? 'schema' : e instanceof AIError ? `ai:${e.provider}:${e.status ?? 'net'}` : 'unknown';

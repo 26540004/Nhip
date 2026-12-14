@@ -50,14 +50,17 @@ async function render(uri: string, width: number, height: number, max: number, c
   return ref.saveAsync({ compress, format: SaveFormat.JPEG });
 }
 
-/** Compress, store locally, create the attachment and queue both uploads. Returns its id. */
+/**
+ * Compress, store locally, create the attachment and queue both uploads. Returns its id
+ * (`id` lets a caller put the image block into a note before the attachment exists).
+ */
 export async function addImage(
   qc: QueryClient,
   owner: { type: 'note' | 'task'; id: string },
   asset: Pick<ImagePicker.ImagePickerAsset, 'uri' | 'width' | 'height'>,
+  id: string = newId(),
 ): Promise<string> {
   const uid = await currentUserId();
-  const id = newId();
   const full = await render(asset.uri, asset.width, asset.height, FULL_MAX_PX, 0.8);
   const thumb = await render(full.uri, full.width, full.height, THUMB_PX, 0.7);
   const path = `${uid}/${id}.jpg`;

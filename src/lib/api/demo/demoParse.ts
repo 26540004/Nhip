@@ -132,3 +132,31 @@ export function demoParse(text: string, collections: readonly DemoCollection[], 
   }
   return { tasks, url, provider: 'demo' };
 }
+
+/**
+ * The demo cannot read pictures: it answers with one made-up task (due tomorrow 17:00) so the
+ * Ghi nhanh / Thêm nhanh flow can be tried end to end. The user's note, if any, becomes the title.
+ */
+export function demoImageParse(note: string, now: number): ParseTaskResponse {
+  const due = new Date(now + 86_400_000);
+  due.setHours(17, 0, 0, 0);
+  const title = note.trim().split('\n')[0]!.slice(0, 120) || 'Việc đọc từ ảnh (bản demo)';
+  return {
+    tasks: [
+      {
+        title,
+        space: 'study',
+        space_uncertain: true,
+        collection_id: null,
+        collection_name: null,
+        deadline_at: due.toISOString(),
+        estimate_minutes: 60,
+        priority: 2,
+        priority_reason: 'Bản demo không có AI đọc ảnh.',
+        subtasks: [],
+      },
+    ],
+    url: null,
+    provider: 'demo',
+  };
+}

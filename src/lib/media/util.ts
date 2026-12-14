@@ -19,3 +19,15 @@ export function normalizeUrl(raw: string): string | null {
     return null;
   }
 }
+
+/** "data:image/jpeg;base64,AAAA" → { mimeType, base64 }; anything else → null. */
+export function splitDataUrl(dataUrl: string): { mimeType: string; base64: string } | null {
+  const m = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  return m ? { mimeType: m[1]!, base64: m[2]! } : null;
+}
+
+/** Decoded size of a base64 string, in bytes. */
+export function base64Bytes(base64: string): number {
+  const pad = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((base64.length * 3) / 4) - pad);
+}

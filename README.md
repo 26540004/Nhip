@@ -22,6 +22,7 @@ Ba vấn đề cốt lõi: dồn quá nhiều việc vào một ngày → giới
 | **7. Nhịp hiểu về bạn** | Hồ sơ thói quen (tỉ lệ thời gian thật/dự kiến, giờ hay làm, từ viết tắt, các lần sửa AI) dùng cho mọi hàm AI; 3 cách khởi động nhanh (2 câu hỏi, nhập ghi chú cũ qua `learn-style`, sửa trực tiếp); cài web như ứng dụng (PWA) | ✅ Xong |
 | **8. Claude tự sửa lỗi** | Chỉ admin: báo lỗi đã lược thông tin cá nhân → issue GitHub (kho riêng tư) → Claude Code (gói Pro) sửa và mở PR → duyệt → CI → tự triển khai. Âm thanh tự xoá 14 ngày sau khi chép lời | ✅ Xong (cần cài đặt một lần, xem mục dưới) |
 | **9. Người dùng thử** | Góp ý / Báo lỗi cho mọi người (tin nhắn + ảnh chụp, bucket riêng `feedback`, tối đa 20 lần/ngày; admin xem và đánh dấu trong Cài đặt), khoá Gemini riêng cho từng người (`ai-key`, Vault, chỉ hiện 4 ký tự cuối; người chưa có khoá không dùng khoá của Nhịp trừ khi admin bật), Pomodoro (thanh menu, âm thanh nền, chuông, bộ thời gian gợi ý), tô cột hôm nay ở Lịch | ✅ Xong |
+| **10. Kính mờ & Ghi nhanh** | Liquid Glass toàn app (kính mờ, thanh tab nổi với giọt nước, sheet kéo xuống để đóng), bộ chọn giờ mới (vòng vạch, đồng hồ số, lăn/vuốt/kéo), bong bóng nổi trên máy tính (đồng hồ Pomodoro + Ghi nhanh: chữ vừa chép, ảnh dán hoặc chụp màn hình → AI xếp vào lịch / lưu ghi chú), AI đọc ảnh chụp trong Thêm nhanh | ✅ Xong |
 
 
 ---
@@ -36,6 +37,12 @@ Ba vấn đề cốt lõi: dồn quá nhiều việc vào một ngày → giới
 - "cuối tuần" → Chủ Nhật tuần này; "đầu tháng sau" → ngày 1 tháng sau; "cuối tháng" → ngày cuối tháng.
 
 Môn học/dự án được khớp theo tên (không dấu); nếu AI và từ khóa không thống nhất Học hay Việc, chip không gian được tô viền vàng để bạn xác nhận. Khi AI lỗi/hết lượt/ngoại tuyến: "Lưu vào hộp việc" giữ nguyên câu với nhãn **Chưa phân tích**, mở việc đó để "Phân tích lại bằng AI".
+
+**Ảnh cho AI đọc:** nút ảnh trong Thêm nhanh (iPhone: chọn ảnh chụp màn hình; web: chọn ảnh hoặc Ctrl + V) gửi kèm ảnh ≤ 2048 px JPEG (`src/lib/media/aiImage*.ts`). `parse-task` nhận `{ text, image: { mime_type, data } }` (≤ ≈ 2 MB, chỉ jpeg/png/webp, zod), chỉ gửi cho model đọc được ảnh (`supportsImages`), dặn AI coi chữ trong ảnh là dữ liệu và viết ngày tuyệt đối dạng `dd/mm/yyyy HH:mm` để code tự tính. Ảnh không có việc gì → `tasks: []`, app mời lưu vào ghi chú. Chế độ riêng tư → 403 `privacy_mode`. Ảnh không bị ghi log hay lưu ở máy chủ.
+
+### Bong bóng nổi + Ghi nhanh (máy tính, Chrome/Edge)
+
+Cửa sổ nhỏ luôn nổi (Document Picture-in-Picture, `src/features/bubble/bubble.web.ts`, DOM thuần) mở từ thanh bên ("Bong bóng nổi"), màn Pomodoro hoặc Cài đặt › Bong bóng nổi. Khi đang Pomodoro, bong bóng hiện đồng hồ (thay cửa sổ nổi cũ). Cử chỉ mở Ghi nhanh chọn trong Cài đặt: chạm 2 lần (mặc định), nhấn giữ, chạm 1 lần (`gesture.ts`, có test). Ghi nhanh: tự dán chữ / ảnh vừa chép (trình duyệt hỏi quyền đọc bộ nhớ tạm một lần), Ctrl + V ảnh sau Windows + Shift + S, hoặc "Chụp màn hình" (getDisplayMedia) rồi kéo để cắt (`crop.ts`). Sau đó **AI xếp vào lịch** (parse-task → chọn việc → lưu → propose-plan → "Duyệt lịch trong Nhịp" đưa về tab Nhịp, mở màn duyệt) hoặc **Chỉ lưu vào ghi chú** (dòng đầu làm tiêu đề, ảnh thành khối ảnh; qua hàng đợi ghi nên lưu được khi mất mạng).
 
 Đánh giá thật với Gemini/Groq (tùy chọn):
 ```bash

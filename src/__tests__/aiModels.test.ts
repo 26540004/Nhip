@@ -57,6 +57,16 @@ describe('Gemini request', () => {
     expect(cfg.responseMimeType).toBe('application/json');
   });
 
+  it('a picture goes inline next to the prompt', async () => {
+    const { fn, calls } = fakeFetch(() => ({ status: 200 }));
+    await new GeminiProvider('k', 'gemini-2.5-flash', fn).generateJson(
+      { system: 's', user: 'u', image: { mimeType: 'image/png', base64: 'QUJD' } },
+      new AbortController().signal,
+    );
+    const contents = calls[0]!.body.contents as { parts: unknown[] }[];
+    expect(contents[0]!.parts).toEqual([{ text: 'u' }, { inline_data: { mime_type: 'image/png', data: 'QUJD' } }]);
+  });
+
   it('older models get no thinking field', async () => {
     expect(geminiThinking('gemini-2.5-flash')).toBeNull();
     const { fn, calls } = fakeFetch(() => ({ status: 200 }));

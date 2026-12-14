@@ -21,7 +21,7 @@ import { rulesFromSettings } from '../../settings/rules';
 import type { SettingsBundle } from '../queries';
 import { DEMO_UID, DemoDb, query, type Row } from './demoDb';
 import { demoLinkPreview, demoNoteAi, demoSplit, demoStorage, demoTranscribe } from './demoMedia';
-import { demoParse } from './demoParse';
+import { demoImageParse, demoParse } from './demoParse';
 import { seedDemo } from './seed';
 
 export const demoDb = new DemoDb(() => seedDemo());
@@ -189,6 +189,8 @@ export function createDemoClient() {
         await new Promise((r) => setTimeout(r, 350)); // feel like a network call
         if (name === 'parse-task') {
           const text = String(opts.body?.text ?? '');
+          // The demo has no AI to read pictures: a made-up task stands in for what it would find.
+          if (opts.body?.image) return { data: demoImageParse(text, Date.now()), error: null };
           if (!text.trim()) return fnError('bad_request', 400);
           const cols = demoDb.table('collections').filter((c) => !c.archived) as unknown as {
             id: string;

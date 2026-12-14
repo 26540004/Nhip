@@ -23,7 +23,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { spacing, touchTarget } from '../../theme/tokens';
 import { PixelCat } from '../mascot/PixelCat';
 import { primeAudio } from '../../lib/sound';
-import { floatingSupported, openFloating } from './floating';
+import { bubbleSupported, openBubble } from '../bubble/bubble';
 import { formatClock, progress, remainingMs } from './logic';
 import { ambientSupported } from './sound';
 import { SoundSheet } from './SoundSheet';
@@ -65,20 +65,8 @@ export function PomodoroScreen() {
 
   const floating = async () => {
     primeAudio();
-    const ok = await openFloating(
-      {
-        title: `Nhịp · ${p.title}`,
-        phase: (ph) => p.phase[ph],
-        round: (n, total) => p.round(n, total),
-        pause: p.pause,
-        resume: p.resume,
-        skip: p.skip,
-      },
-      () => {
-        const id = usePomodoroStore.getState().taskId;
-        return (id && tasks?.find((t) => t.id === id)?.title) || null;
-      },
-    ).catch(() => false);
+    // The floating bubble shows the timer while a session runs (and opens Ghi nhanh).
+    const ok = await openBubble().catch(() => false);
     if (!ok) showToast(p.floatingFailed, { tone: 'error' });
   };
 
@@ -189,7 +177,7 @@ export function PomodoroScreen() {
         </View>
       </View>
 
-      {floatingSupported && (
+      {bubbleSupported && (
         <Pressable
           accessibilityRole="button"
           onPress={() => void floating()}

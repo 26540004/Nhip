@@ -110,6 +110,11 @@ export function advance(t: TimerState, s: PomodoroSettings, now: number, opts: {
 }
 
 /** True when a running phase has reached its end. */
+/** A session is under way: running, paused part-way, or past the first focus phase. */
+export function sessionActive(t: TimerState, s: PomodoroSettings, now: number): boolean {
+  return t.running || t.round > 1 || t.phase !== 'focus' || remainingMs(t, now) < phaseMs(t.phase, s);
+}
+
 export function isDue(t: TimerState, now: number): boolean {
   return t.running && t.endsAt != null && now >= t.endsAt;
 }

@@ -319,28 +319,35 @@ export function useDeleteLink(ownerId: string) {
 // Notes
 // ---------------------------------------------------------------------------
 
+function noteDefaults(row: NoteCreate): Note {
+  const ts = nowIso();
+  return {
+    user_id: '',
+    collection_id: null,
+    title: '',
+    content_json: {},
+    plain_text: '',
+    pinned: false,
+    created_at: ts,
+    updated_at: ts,
+    ...row,
+  };
+}
+
+/** Optimistic: the new note shows at once in the list and opens without a fetch. */
+function addNoteToCache(qc: QueryClient, row: NoteCreate): void {
+  const full = noteDefaults(row);
+  qc.setQueryData<Note | null>(qk.note(row.id), full);
+  qc.setQueryData<NoteListItem[]>(qk.notes, (old) => [{ ...full, attachment_types: [] }, ...(old ?? [])]);
+}
+
 export function useCreateNote() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ['noteCreate'],
     mutationFn: MUTATIONS.noteCreate,
     scope: SCOPE,
-    onMutate: async (row: NoteCreate) => {
-      const ts = nowIso();
-      const full: Note = {
-        user_id: '',
-        collection_id: null,
-        title: '',
-        content_json: {},
-        plain_text: '',
-        pinned: false,
-        created_at: ts,
-        updated_at: ts,
-        ...row,
-      };
-      qc.setQueryData<Note | null>(qk.note(row.id), full);
-      qc.setQueryData<NoteListItem[]>(qk.notes, (old) => [{ ...full, attachment_types: [] }, ...(old ?? [])]);
-    },
+    onMutate: async (row: NoteCreate) => addNoteToCache(qc, row),
     onSettled: () => qc.invalidateQueries({ queryKey: qk.notes }),
   });
 }
@@ -574,7 +581,14 @@ export function useDeleteAttachment(ownerId: string) {
  */
 export function enqueueWrite<
   K extends
-    'segmentCreate' | 'segmentUpdate' | 'attachmentUpdate' | 'attachmentCreate' | 'attachmentDelete' | 'taskCreate' | 'correctionsCreate',
+    | 'segmentCreate'
+    | 'segmentUpdate'
+    | 'attachmentUpdate'
+    | 'attachmentCreate'
+    | 'attachmentDelete'
+    | 'taskCreate'
+    | 'noteCreate'
+    | 'correctionsCreate',
 >(client: QueryClient, key: K, variables: Parameters<(typeof MUTATIONS)[K]>[0]): Promise<unknown> {
   // Optimistic cache updates (the hooks do this in onMutate).
   if (key === 'attachmentCreate') {
@@ -594,6 +608,8 @@ export function enqueueWrite<
     client.setQueriesData<Attachment[]>({ queryKey: ['attachments'] }, (old) => old?.filter((a) => a.id !== id));
   } else if (key === 'taskCreate') {
     client.setQueryData<Task[]>(qk.tasks, (old) => [...(old ?? []), ...(variables as TaskCreate[]).map(taskDefaults)]);
+  } else if (key === 'noteCreate') {
+    addNoteToCache(client, variables as NoteCreate);
   } else if (key === 'attachmentUpdate') {
     const { id, patch } = variables as { id: string; patch: AttachmentPatch };
     client.setQueriesData<Attachment[]>({ queryKey: ['attachments'] }, (old) => old?.map((a) => (a.id === id ? { ...a, ...patch } : a)));
@@ -601,6 +617,7 @@ export function enqueueWrite<
   const m = client.getMutationCache().build(client, client.defaultMutationOptions({ mutationKey: [key], scope: SCOPE }));
   return m.execute(variables as never).then((r) => {
     if (key === 'taskCreate') void client.invalidateQueries({ queryKey: qk.tasks });
+    else if (key === 'noteCreate') void client.invalidateQueries({ queryKey: qk.notes });
     else if (key === 'correctionsCreate') void client.invalidateQueries({ queryKey: ['habits'] });
     else if (key === 'segmentCreate' || key === 'segmentUpdate') {
       const attId = key === 'segmentCreate' ? (variables as SegmentCreate).attachment_id : null;

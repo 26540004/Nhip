@@ -34,6 +34,14 @@ export interface SoundPrefs {
   meow: boolean;
 }
 
+/** How the floating bubble opens Ghi nhanh ("chạm 2 lần" is the default: hard to trigger by accident). */
+export type BubbleGesture = 'double' | 'hold' | 'single';
+export const BUBBLE_GESTURES: readonly BubbleGesture[] = ['double', 'hold', 'single'];
+
+export interface BubblePrefs {
+  gesture: BubbleGesture;
+}
+
 export const DEFAULT_MASCOT_NAMES: Record<ThemeName, string> = { neow: 'Mực', meiow: 'Mochi' };
 export const MASCOT_NAME_MAX = 20;
 
@@ -44,7 +52,9 @@ interface PrefsState {
   /** Last time the app was in the foreground (for the "lâu chưa mở" greeting). */
   lastActiveAt: number | null;
   pomodoro: PomodoroPrefs;
+  bubble: BubblePrefs;
   setTheme: (theme: ThemeName) => void;
+  setBubble: (patch: Partial<BubblePrefs>) => void;
   setPomodoro: (patch: Partial<PomodoroPrefs>) => void;
   setMascot: (patch: Partial<Omit<MascotPrefs, 'names'>>) => void;
   setMascotName: (theme: ThemeName, name: string) => void;
@@ -60,6 +70,8 @@ export const usePrefsStore = create<PrefsState>()(
       pomodoro: { ...DEFAULT_POMODORO, withSchedule: true },
       setPomodoro: (patch) => set((s) => ({ pomodoro: { ...s.pomodoro, ...patch } })),
       sound: { dialTicks: true, meow: true },
+      bubble: { gesture: 'double' },
+      setBubble: (patch) => set((s) => ({ bubble: { ...s.bubble, ...patch } })),
       lastActiveAt: null,
       setTheme: (theme) => set({ theme }),
       setMascot: (patch) => set((s) => ({ mascot: { ...s.mascot, ...patch } })),
@@ -71,7 +83,14 @@ export const usePrefsStore = create<PrefsState>()(
     {
       name: 'nhip-prefs-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ theme: s.theme, mascot: s.mascot, sound: s.sound, lastActiveAt: s.lastActiveAt, pomodoro: s.pomodoro }),
+      partialize: (s) => ({
+        theme: s.theme,
+        mascot: s.mascot,
+        sound: s.sound,
+        lastActiveAt: s.lastActiveAt,
+        pomodoro: s.pomodoro,
+        bubble: s.bubble,
+      }),
       // Older/partial saves keep the defaults for keys they don't have.
       merge: (saved, current) => {
         const p = (saved ?? {}) as Partial<PrefsState>;
@@ -83,6 +102,7 @@ export const usePrefsStore = create<PrefsState>()(
           sound: { ...current.sound, ...p.sound },
           lastActiveAt: typeof p.lastActiveAt === 'number' ? p.lastActiveAt : null,
           pomodoro: { ...current.pomodoro, ...p.pomodoro },
+          bubble: { gesture: BUBBLE_GESTURES.includes(p.bubble?.gesture as BubbleGesture) ? p.bubble!.gesture : current.bubble.gesture },
         };
       },
     },

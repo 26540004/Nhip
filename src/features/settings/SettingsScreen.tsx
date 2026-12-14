@@ -1,7 +1,7 @@
 /** Cài đặt: grouped rows with a one-line summary each, AI privacy, data, account. */
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Platform, StyleSheet, Switch, View } from 'react-native';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -31,6 +31,7 @@ export function SettingsScreen() {
   const { colors, name: themeName } = useTheme();
   const mascot = usePrefsStore((st) => st.mascot);
   const pomodoro = usePrefsStore((st) => st.pomodoro);
+  const bubble = usePrefsStore((st) => st.bubble);
   const { session } = useSession();
   const settings = useSettings();
   const google = useGoogleConnection().data;
@@ -136,6 +137,14 @@ export function SettingsScreen() {
           summary={vi.pomodoroSettings.rowSummary(pomodoro.withSchedule, pomodoro.focusMin, pomodoro.shortMin)}
           onPress={() => router.push('/settings/pomodoro')}
         />
+        {Platform.OS === 'web' && (
+          <SettingsRow
+            icon="chatbubble-ellipses-outline"
+            title={vi.bubbleSettings.title}
+            summary={vi.bubbleSettings.rowSummary(vi.bubbleSettings.gestures[bubble.gesture].name)}
+            onPress={() => router.push('/settings/bubble')}
+          />
+        )}
         <SettingsRow
           icon="notifications-outline"
           title={vi.reminders.title}

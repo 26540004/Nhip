@@ -8,8 +8,8 @@ import { useQueryClient } from '@tanstack/react-query';
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { guessSpace } from '../../../supabase/functions/_shared/vi-parse.ts';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
@@ -35,10 +35,13 @@ import { enqueueWrite, newId, type TaskCreate, useCreateLinks, useCreateTasks } 
 import { useCollections } from '../../lib/api/queries';
 import { ApiError } from '../../lib/api/supabase';
 import type { ParsedTask } from '../../lib/api/types';
+import { type AiImage, blobToAiImage, toAiImage } from '../../lib/media/aiImage';
+import { pickImages } from '../../lib/media/images';
 import { extractUrlClient } from '../../lib/tasks/url';
 import { formatDurationLong } from '../../lib/time/format';
 import { useUiStore } from '../../stores/ui';
 import { useTheme } from '../../theme/ThemeProvider';
+import { saveQuickNote } from '../fast-note/save';
 import { diffCorrections, type DraftFields } from './corrections';
 import { radius, spacing } from '../../theme/tokens';
 import { textStyle } from '../../theme/typography';
@@ -69,9 +72,14 @@ export function QuickAddSheet() {
   const [url, setUrl] = useState<string | null>(null);
   const [sourceText, setSourceText] = useState('');
   const [editing, setEditing] = useState<{ key: string; field: Field } | null>(null);
+  /** A screenshot / photo for the AI to read with the sentence. */
+  const [image, setImage] = useState<AiImage | null>(null);
+  const [fromImage, setFromImage] = useState(false);
 
   const reset = () => {
     setText('');
+    setImage(null);
+    setFromImage(false);
     setDrafts([]);
     setUrl(null);
     setFailure(null);
@@ -82,13 +90,56 @@ export function QuickAddSheet() {
     reset();
   };
 
+  const takeImage = (img: AiImage) => {
+    setImage(img);
+    setDrafts([]);
+    setFailure(null);
+  };
+
+  const attachImage = async () => {
+    try {
+      const [asset] = await pickImages('library');
+      if (asset) takeImage(await toAiImage(asset));
+    } catch {
+      showToast(vi.quickAdd.imageFailed, { tone: 'error' });
+    }
+  };
+
+  // Web: Ctrl + V of a picture (e.g. after Windows + Shift + S) while the sheet is open.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !open || typeof document === 'undefined') return;
+    const onPaste = (e: ClipboardEvent) => {
+      const items = Array.from(e.clipboardData?.items ?? []);
+      if (items.some((i) => i.type === 'text/plain')) return;
+      const file = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      blobToAiImage(file).then(
+        (img) => {
+          setImage(img);
+          setDrafts([]);
+          setFailure(null);
+        },
+        () => showToast(vi.quickAdd.imageFailed, { tone: 'error' }),
+      );
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [open]);
+
   const analyze = async () => {
     const input = text.trim();
-    if (!input || parsing) return;
+    if ((!input && !image) || parsing) return;
     setParsing(true);
     setFailure(null);
     try {
-      const res = await parseTask(input);
+      const res = await parseTask(input, image);
+      setFromImage(Boolean(image));
+      if (res.tasks.length === 0) {
+        setNeedsKey(false);
+        setFailure(vi.quickAdd.nothingInImage);
+        return;
+      }
       setDrafts(
         res.tasks.map((t) => ({
           ...t,
@@ -168,9 +219,20 @@ export function QuickAddSheet() {
       }
     }
     createTasks.mutate(rows);
-    learnFromEdits();
+    // Edits to what the AI read from a picture say nothing about how this user writes.
+    if (!fromImage) learnFromEdits();
     if (url) createLinks.mutate(topIds.map((owner_id) => ({ id: newId(), owner_type: 'task' as const, owner_id, url })));
     showToast(vi.quickAdd.savedCount(topIds.length));
+    close();
+  };
+
+  /** With a picture: keep the sentence and the picture as a note instead. */
+  const saveNote = () => {
+    const space = guessSpace(text) ?? (filter === 'study' ? 'study' : 'work');
+    saveQuickNote(qc, { text, image, space }).then(
+      () => showToast(vi.quickAdd.savedNote),
+      (e: unknown) => showToast(errorMessage(e), { tone: 'error' }),
+    );
     close();
   };
 
@@ -202,7 +264,7 @@ export function QuickAddSheet() {
             if (drafts.length) setDrafts([]);
             setFailure(null);
           }}
-          placeholder={vi.quickAdd.placeholder}
+          placeholder={image ? vi.quickAdd.imagePlaceholder : vi.quickAdd.placeholder}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.primaryText}
           returnKeyType="go"
@@ -210,10 +272,43 @@ export function QuickAddSheet() {
           onBlur={() => setFocused(false)}
           onSubmitEditing={() => void analyze()}
           accessibilityLabel={vi.quickAdd.title}
-          style={[textStyle('listTitle', fonts), styles.input, { color: colors.textHeading }]}
+          style={[textStyle('listTitle', fonts), styles.input, styles.flex, { color: colors.textHeading }]}
           maxLength={1000}
         />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={vi.quickAdd.addImage}
+          hitSlop={8}
+          onPress={() => void attachImage()}
+          style={({ pressed }) => [styles.imageBtn, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="image-outline" size={22} color={image ? colors.primaryText : colors.textMuted} />
+        </Pressable>
       </View>
+      {image && (
+        <View style={styles.imageRow}>
+          <Image
+            source={{ uri: image.uri }}
+            style={[styles.thumb, { borderColor: colors.border, borderRadius: radius.block }]}
+            accessibilityIgnoresInvertColors
+          />
+          <AppText variant="secondary" tone="muted" style={styles.flex}>
+            {vi.quickAdd.imageNote}
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={vi.quickAdd.removeImage}
+            hitSlop={10}
+            onPress={() => {
+              setImage(null);
+              setDrafts([]);
+              setFailure(null);
+            }}
+          >
+            <Ionicons name="close-circle" size={22} color={colors.textMuted} />
+          </Pressable>
+        </View>
+      )}
 
       {drafts.length === 0 ? (
         <>
@@ -228,7 +323,11 @@ export function QuickAddSheet() {
           <View style={styles.actions}>
             {failure ? (
               <>
-                <Button label={vi.quickAdd.saveRaw} onPress={saveRaw} style={styles.flex} />
+                {image ? (
+                  <Button label={vi.quickAdd.saveNote} onPress={saveNote} style={styles.flex} />
+                ) : (
+                  <Button label={vi.quickAdd.saveRaw} onPress={saveRaw} style={styles.flex} />
+                )}
                 <Button label={vi.states.retry} variant="secondary" onPress={() => void analyze()} />
               </>
             ) : (
@@ -237,7 +336,7 @@ export function QuickAddSheet() {
                   label={parsing ? vi.quickAdd.analyzing : vi.quickAdd.analyze}
                   variant="ai"
                   loading={parsing}
-                  disabled={!text.trim()}
+                  disabled={!text.trim() && !image}
                   onPress={() => void analyze()}
                   style={styles.flex}
                 />
@@ -369,7 +468,10 @@ export function QuickAddSheet() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  inputRow: { borderRadius: radius.input, borderWidth: 1, paddingHorizontal: spacing.md },
+  inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.input, borderWidth: 1, paddingHorizontal: spacing.md },
+  imageBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -spacing.xs },
+  imageRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  thumb: { width: 56, height: 56, borderWidth: 1 },
   input: { minHeight: 52, ...noOutline },
   actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   previews: { maxHeight: 460 },

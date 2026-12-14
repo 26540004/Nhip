@@ -16,6 +16,8 @@ export interface AIRequest {
   user: string;
   /** Inline audio (base64) for transcription; only providers with `supportsAudio`. */
   audio?: { mimeType: string; base64: string };
+  /** Inline image (base64), e.g. a screenshot to read; only providers with `supportsImages`. */
+  image?: { mimeType: string; base64: string };
   temperature?: number;
   maxOutputTokens?: number;
 }
@@ -30,6 +32,8 @@ export interface AIProvider {
   readonly name: string;
   readonly model: string;
   readonly supportsAudio: boolean;
+  /** Reads inline images (vision). */
+  readonly supportsImages?: boolean;
   generateJson(req: AIRequest, signal: AbortSignal): Promise<AIResponse>;
 }
 
@@ -152,6 +156,7 @@ export function geminiThinking(model: string): { thinkingLevel: 'low' } | null {
 export class GeminiProvider implements AIProvider {
   readonly name = 'gemini';
   readonly supportsAudio = true;
+  readonly supportsImages = true;
   constructor(
     private readonly apiKey: string,
     readonly model: string,
@@ -165,6 +170,7 @@ export class GeminiProvider implements AIProvider {
     const thinking = geminiThinking(this.model);
     const parts: unknown[] = [{ text: req.user }];
     if (req.audio) parts.push({ inline_data: { mime_type: req.audio.mimeType, data: req.audio.base64 } });
+    if (req.image) parts.push({ inline_data: { mime_type: req.image.mimeType, data: req.image.base64 } });
     const res = await this.fetchFn(url, {
       method: 'POST',
       signal,
@@ -206,7 +212,7 @@ export class GroqProvider implements AIProvider {
   ) {}
 
   async generateJson(req: AIRequest, signal: AbortSignal): Promise<AIResponse> {
-    if (req.audio) throw new AIError('groq: audio not supported', null, false, this.name);
+    if (req.audio || req.image) throw new AIError('groq: audio/images not supported', null, false, this.name);
     const res = await this.fetchFn(`${this.baseUrl}/openai/v1/chat/completions`, {
       method: 'POST',
       signal,
@@ -267,7 +273,7 @@ export async function callWithFallback(providers: readonly AIProvider[], req: AI
   const base = opts.baseDelayMs ?? 600;
   const sleep = opts.sleep ?? defaultSleep;
   const now = opts.now ?? Date.now;
-  const capable = providers.filter((p) => !req.audio || p.supportsAudio);
+  const capable = providers.filter((p) => (!req.audio || p.supportsAudio) && (!req.image || p.supportsImages === true));
   if (capable.length === 0) throw new AIError('no AI provider configured', null, false, 'none');
   const ready = capable.filter((p) => (cooldownUntil.get(cooldownKey(p)) ?? 0) <= now());
   const usable = ready.length ? ready : capable;

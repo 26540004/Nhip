@@ -27,8 +27,16 @@ export async function invoke<T>(name: string, body: Record<string, unknown>): Pr
   return data;
 }
 
-export function parseTask(text: string): Promise<ParseTaskResponse> {
-  return invoke<ParseTaskResponse>('parse-task', { text, client_now: new Date().toISOString() });
+/**
+ * Quick Add / Ghi nhanh → task previews. With `image` (a screenshot the user chose to have read),
+ * `text` is their note about it and may be empty; the answer may then hold no tasks.
+ */
+export function parseTask(text: string, image?: { mimeType: string; base64: string } | null): Promise<ParseTaskResponse> {
+  return invoke<ParseTaskResponse>('parse-task', {
+    text,
+    client_now: new Date().toISOString(),
+    ...(image ? { image: { mime_type: image.mimeType, data: image.base64 } } : null),
+  });
 }
 
 // ---------------------------------------------------------------------------

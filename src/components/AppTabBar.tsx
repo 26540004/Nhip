@@ -7,6 +7,7 @@ import { useInsets } from '../hooks/useInsets';
 import { useNow } from '../hooks/useNow';
 import { useResponsive } from '../hooks/useResponsive';
 import { vi } from '../i18n/vi';
+import { bubbleSupported, openBubble } from '../features/bubble/bubble';
 import { formatClock, remainingMs } from '../features/pomodoro/logic';
 import { usePomodoroStore } from '../features/pomodoro/store';
 import { useUiStore } from '../stores/ui';
@@ -16,6 +17,7 @@ import { AppText } from './AppText';
 import { Droplet, type DropletRect } from './Droplet';
 import { Glass } from './Glass';
 import { SpringPressable } from './SpringPressable';
+import { showToast } from './Toast';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -125,6 +127,24 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
             ))}
           </View>
           <View style={styles.flex} />
+          {bubbleSupported && (
+            <SideItem
+              role="button"
+              label={vi.bubble.open}
+              onPress={() =>
+                void openBubble()
+                  .catch(() => false)
+                  .then((ok) => {
+                    if (!ok) showToast(vi.bubble.failed, { tone: 'error' });
+                  })
+              }
+            >
+              <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.textMuted} />
+              <AppText variant="body" tone="muted">
+                {vi.bubble.open}
+              </AppText>
+            </SideItem>
+          )}
           <SideItem role="button" label={vi.tabs.settings} onPress={() => router.push('/settings')}>
             <Ionicons name="settings-outline" size={20} color={colors.textMuted} />
             <AppText variant="body" tone="muted">
