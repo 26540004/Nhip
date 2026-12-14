@@ -65,7 +65,7 @@ export default function RootLayout() {
 }
 
 function AppShell({ signedIn }: { signedIn: boolean }) {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const navTheme = useMemo(() => {
     const base = colors.scheme === 'dark' ? DarkTheme : DefaultTheme;
     return {
@@ -94,7 +94,7 @@ function AppShell({ signedIn }: { signedIn: boolean }) {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <GestureHandlerRootView style={[{ flex: 1 }, glass.screen]}>
       <SafeAreaProvider>
         <PersistQueryClientProvider
           client={queryClient}

@@ -256,7 +256,8 @@ app/                      Expo Router (routes)
   settings/               Cài đặt
 src/
   components/             AppText, Button, Card, CapacityBar, DayTimeline, Sheet, SpaceFilterControl, EmptyState, AppTabBar,
-                          TimeField + TimeDial (vòng chỉnh giờ), PriorityMark (▲ ● ▼)
+                          TimeField + ClockPicker (đồng hồ vạch, số ở giữa, vệt loé theo chiều xoay), PriorityMark (▲ ● ▼),
+                          Liquid Glass: Glass (kính mờ), Droplet (giọt chọn trượt co giãn), SpringPressable (nảy khi bấm)
   features/               today, quick-add, notes (trình soạn thảo), media (ảnh, link, ghi âm, phát lại),
                           record (bộ ghi nền), settings (+ Giao diện), mascot (mèo pixel Mực/Mochi), onboarding, …
   hooks/                  useResponsive, useKeyboardShortcuts, useNow, useInsets (chừa chỗ cho huy hiệu Netlify)

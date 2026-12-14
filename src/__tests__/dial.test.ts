@@ -1,15 +1,5 @@
-/** Rotary time dial maths and the "Gõ giờ" parser. */
-import {
-  dayPart,
-  formatHHmm,
-  knobDelta,
-  minuteFromPoint,
-  parseTypedTime,
-  pointForMinute,
-  tickKind,
-  withMinute,
-  wrapDay,
-} from '../lib/time/dial';
+/** Time helpers shared by the clock picker, and the "Gõ giờ" parser. */
+import { dayPart, formatHHmm, parseTypedTime, tickKind, wrapDay } from '../lib/time/dial';
 
 describe('parseTypedTime', () => {
   it.each([
@@ -36,35 +26,9 @@ describe('parseTypedTime', () => {
   });
 });
 
-describe('dial geometry', () => {
-  it('reads the minute under a point (12 o’clock = 0, clockwise)', () => {
-    expect(minuteFromPoint(0, -100)).toBe(0);
-    expect(minuteFromPoint(100, 0)).toBe(15);
-    expect(minuteFromPoint(0, 100)).toBe(30);
-    expect(minuteFromPoint(-100, 0)).toBe(45);
-    expect(minuteFromPoint(-1, -100)).toBe(0); // just left of 12 rounds to 0, not 60
-  });
-
-  it('puts minutes back where they came from', () => {
-    for (const m of [0, 7, 15, 33, 59]) {
-      const p = pointForMinute(m, 112);
-      expect(minuteFromPoint(p.x, p.y)).toBe(m);
-    }
-  });
-
-  it('turning past 12 carries into the next/previous hour', () => {
-    expect(knobDelta(58, 2)).toBe(4);
-    expect(knobDelta(2, 58)).toBe(-4);
-    expect(knobDelta(10, 20)).toBe(10);
-    expect(wrapDay(9 * 60 + 58 + knobDelta(58, 2))).toBe(10 * 60 + 2);
-    expect(wrapDay(-1)).toBe(1439);
-    expect(wrapDay(1440)).toBe(0);
-  });
-
-  it('a tap keeps the hour and sets the minute', () => {
-    expect(withMinute(9 * 60 + 7, 45)).toBe(9 * 60 + 45);
-    expect(withMinute(23 * 60 + 59, 0)).toBe(23 * 60);
-  });
+it('wraps around midnight', () => {
+  expect(wrapDay(-1)).toBe(1439);
+  expect(wrapDay(1440)).toBe(0);
 });
 
 describe('tick sounds', () => {

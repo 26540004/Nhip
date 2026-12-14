@@ -9,11 +9,11 @@ import { spacing, touchTarget } from '../../src/theme/tokens';
 
 export default function TaskRoute() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/tasks'));
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
+    <View style={[styles.root, glass.screen, { paddingTop: insets.top }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={vi.common.back} onPress={close} style={styles.back}>
         <Ionicons name="chevron-back" size={26} color={colors.textHeading} />
       </Pressable>

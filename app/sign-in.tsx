@@ -14,7 +14,7 @@ import { useTheme } from '../src/theme/ThemeProvider';
 import { spacing } from '../src/theme/tokens';
 
 export default function SignIn() {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const [apple, setApple] = useState(false);
   const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
@@ -42,7 +42,7 @@ export default function SignIn() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + 80, paddingBottom: insets.bottom + spacing.xl }]}>
+    <View style={[styles.root, glass.screen, { paddingTop: insets.top + 80, paddingBottom: insets.bottom + spacing.xl }]}>
       <View style={styles.hero}>
         <View style={[styles.logo, { backgroundColor: colors.primarySoft }]}>
           <Ionicons name="pulse" size={36} color={colors.primaryText} />

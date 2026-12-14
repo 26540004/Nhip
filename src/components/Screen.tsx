@@ -35,14 +35,14 @@ export function Screen({
   /** Keep a single reading column (≈ 640 px) on wide screens. */
   narrow?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const { mode } = useResponsive();
   const wide = mode === 'desktop' && (narrow ? styles.narrow : styles.wide);
   const body = <View style={styles.content}>{children}</View>;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.md }]}>
+    <View style={[styles.root, glass.screen, { paddingTop: insets.top + spacing.md }]}>
       <View style={[styles.header, wide]}>
         <View style={styles.titleBlock}>
           {typeof eyebrow === 'string' ? (

@@ -9,13 +9,13 @@ import { spacing, touchTarget } from '../../src/theme/tokens';
 
 export default function NoteRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/notes'));
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}
+      style={[styles.root, glass.screen, { paddingTop: insets.top }]}
     >
       <View>
         <Pressable accessibilityRole="button" accessibilityLabel={vi.common.back} onPress={close} style={styles.back}>

@@ -992,8 +992,15 @@ export const vi = {
     done: 'Xong',
     label: (label: string, value: string) => `${label}: ${value}`,
     clear: 'Bỏ',
-    dialLabel: 'Vòng chỉnh giờ: kéo núm, mỗi vòng một giờ',
     valueText: (h: number, m: number) => `${h} giờ ${m} phút`,
+    hoursValue: (h: number) => `${h} giờ`,
+    minutesValue: (m: number) => `${m} phút`,
+    ringOn: 'Vòng đồng hồ đang chỉnh số này',
+    ringSwitch: 'Chạm hai lần để vòng đồng hồ chỉnh số này',
+    hint: (unit: 'minute' | 'hour', mouse: boolean) =>
+      unit === 'minute'
+        ? `${mouse ? 'Xoay vòng hoặc lăn chuột' : 'Xoay vòng'} để chỉnh phút · chạm số giờ để chỉnh giờ`
+        : `${mouse ? 'Xoay vòng hoặc lăn chuột' : 'Xoay vòng'} để chỉnh giờ · chạm số phút để chỉnh phút`,
     dayPart: (part: string) => `buổi ${part}`,
     typeLabel: 'Gõ giờ',
     typePlaceholder: 'vd 9:07',

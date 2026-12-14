@@ -42,7 +42,7 @@ const GUTTER = 44;
 const SNAP_MIN = 15;
 
 export function CalendarScreen() {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const { mode } = useResponsive();
   const filter = useUiStore((s) => s.spaceFilter.calendar);
@@ -106,7 +106,7 @@ export function CalendarScreen() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.sm }]}>
+    <View style={[styles.root, glass.screen, { paddingTop: insets.top + spacing.sm }]}>
       {/* Month line above the title (like Today's date line): tap → month calendar to jump to any day. */}
       <Pressable
         accessibilityRole="button"

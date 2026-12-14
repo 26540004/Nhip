@@ -39,7 +39,7 @@ interface Draft {
 }
 
 export function PlanReviewScreen({ proposalId }: { proposalId: string }) {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const qc = useQueryClient();
   const q = useProposal(proposalId);
@@ -167,7 +167,7 @@ export function PlanReviewScreen({ proposalId }: { proposalId: string }) {
 
   let index = 0;
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.sm }]}>
+    <View style={[styles.root, glass.screen, { paddingTop: insets.top + spacing.sm }]}>
       <View style={styles.header}>
         <AppText variant="screenTitle" accessibilityRole="header">
           {vi.review.title}

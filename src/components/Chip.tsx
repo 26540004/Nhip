@@ -1,14 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
 import { AppText } from './AppText';
+import { SpringPressable } from './SpringPressable';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 export type ChipTone = 'neutral' | 'study' | 'work' | 'primary' | 'warning' | 'danger';
 
-/** Pill chip. Tappable when `onPress` is set. `highlight` draws a warning outline (e.g. "check space"). */
+/**
+ * Pill chip. Tappable when `onPress` is set (squashes and bounces back); a selected chip is a glass
+ * droplet. `highlight` draws a warning outline (e.g. "check space").
+ */
 export function Chip({
   label,
   icon,
@@ -32,7 +36,7 @@ export function Chip({
   onPress?: () => void;
   accessibilityLabel?: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const map: Record<ChipTone, { fg: string; bg: string }> = {
     neutral: { fg: colors.textBody, bg: colors.surface2 },
     study: { fg: colors.studyText, bg: colors.studySoft },
@@ -47,30 +51,31 @@ export function Chip({
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? colors.primarySoft : c.bg,
-          borderColor: highlight ? colors.warning : selected ? colors.primaryText : 'transparent',
+          backgroundColor: selected ? glass.tint : c.bg,
+          borderColor: highlight ? colors.warning : selected ? glass.tintBorder : 'transparent',
         },
+        selected && { backgroundImage: glass.sheen, boxShadow: `inset 0 1px 0 ${glass.highlight}` },
       ]}
     >
       {leading}
-      {icon && <Ionicons name={icon} size={14} color={selected ? colors.onPrimarySoft : c.fg} />}
-      <AppText variant="secondary" numeric style={{ color: selected ? colors.onPrimarySoft : c.fg }} numberOfLines={1}>
+      {icon && <Ionicons name={icon} size={14} color={selected ? colors.primaryText : c.fg} />}
+      <AppText variant="secondary" numeric style={{ color: selected ? colors.textHeading : c.fg }} numberOfLines={1}>
         {label}
       </AppText>
     </View>
   );
   if (!onPress) return body;
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+      scaleTo={0.93}
     >
       {body}
-    </Pressable>
+    </SpringPressable>
   );
 }
 

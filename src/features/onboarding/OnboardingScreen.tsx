@@ -37,7 +37,7 @@ type Step = (typeof STEPS)[number];
 const TOTAL = STEPS.length + 1; // + sign-in
 
 export function OnboardingScreen() {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const { mode } = useResponsive();
   const params = useLocalSearchParams<{ step?: string; gcal?: string }>();
@@ -80,7 +80,7 @@ export function OnboardingScreen() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.md }]}>
+    <View style={[styles.root, glass.screen, { paddingTop: insets.top + spacing.md }]}>
       <ScrollView contentContainerStyle={[styles.content, mode !== 'phone' && styles.wide]} keyboardShouldPersistTaps="handled">
         <View style={styles.progressRow} accessibilityLabel={vi.onboarding.step(index + 2, TOTAL)}>
           {Array.from({ length: TOTAL }, (_, i) => (

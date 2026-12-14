@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useInsets } from '../hooks/useInsets';
 import { useNow } from '../hooks/useNow';
 import { useResponsive } from '../hooks/useResponsive';
@@ -11,8 +11,11 @@ import { formatClock, remainingMs } from '../features/pomodoro/logic';
 import { usePomodoroStore } from '../features/pomodoro/store';
 import { useUiStore } from '../stores/ui';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing, touchTarget } from '../theme/tokens';
+import { fade, radius, spacing, touchTarget } from '../theme/tokens';
 import { AppText } from './AppText';
+import { Droplet, type DropletRect } from './Droplet';
+import { Glass } from './Glass';
+import { SpringPressable } from './SpringPressable';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -24,12 +27,29 @@ const TABS: Record<string, { label: string; icon: IconName; iconActive: IconName
   focus: { label: vi.tabs.focus, icon: 'timer-outline', iconActive: 'timer' },
 };
 
+/** Bar height on phones (screens keep ≥ 120 px of bottom padding, so content can scroll under it). */
+export const TAB_BAR_HEIGHT = 64;
+
+/** Layout of each item, for the droplet (positions are relative to the glass, inside its 1 px rim). */
+function useRects() {
+  const [rects, setRects] = useState<Record<string, DropletRect>>({});
+  const measure = (key: string) => (e: LayoutChangeEvent) => {
+    const { x, y, width, height } = e.nativeEvent.layout;
+    setRects((r) => {
+      const o = r[key];
+      return o && o.x === x && o.y === y && o.width === width && o.height === height ? r : { ...r, [key]: { x, y, width, height } };
+    });
+  };
+  return { rects, measure };
+}
+
 /**
- * Phone: bottom bar (Hôm nay · Việc · ＋ · Ghi chú · Lịch · Pomodoro); ＋ opens Quick Add (not a route).
- * While a Pomodoro runs, its tab shows the time left. Desktop (≥ 1024): left sidebar + Cài đặt.
+ * Phone: a floating Liquid Glass bar (Hôm nay · Việc · ＋ · Ghi chú · Lịch · Pomodoro) that content
+ * scrolls under; a glass droplet glides to the selected tab. ＋ opens Quick Add (not a route).
+ * While a Pomodoro runs, its tab shows the time left. Desktop (≥ 1024): a floating glass sidebar.
  */
 export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
-  const { colors, effects, fonts } = useTheme();
+  const { colors, effects, fonts, glass } = useTheme();
   const insets = useInsets();
   const { mode } = useResponsive();
   const openQuickAdd = useUiStore((s) => s.setQuickAddOpen);
@@ -38,6 +58,7 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
   const pomodoroRunning = pomodoro.running && pomodoro.endsAt != null;
   const tick = useNow(pomodoroRunning ? 1000 : 60_000);
   const pomodoroLabel = pomodoroRunning ? formatClock(remainingMs(pomodoro, tick)) : null;
+  const { rects, measure } = useRects();
 
   const items = state.routes
     .filter((r) => TABS[r.name])
@@ -51,103 +72,118 @@ export function AppTabBar({ state, navigateToTab }: BottomTabBarProps) {
       const live = route.name === 'focus' && pomodoroLabel ? pomodoroLabel : null;
       return { key: route.key, focused, meta, onPress, live };
     });
+  const active = items.find((it) => it.focused);
+  const at = active ? rects[active.key] : undefined;
+
+  const plusStyle = [
+    styles.plus,
+    { backgroundColor: colors.primary, backgroundImage: glass.gloss, boxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.35)` },
+    effects.primaryButton,
+  ];
 
   if (mode === 'desktop') {
     return (
-      <View
-        style={[styles.sidebar, { backgroundColor: colors.surface, borderRightColor: colors.border, paddingTop: insets.top + spacing.xl }]}
-      >
-        <AppText variant="screenTitle" style={styles.brand}>
-          {vi.appName}
-        </AppText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${vi.tabs.add} (N)`}
-          onPress={() => openQuickAdd(true)}
-          style={({ pressed }) => [styles.sideAdd, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }, effects.primaryButton]}
-        >
-          <Ionicons name="add" size={20} color={colors.onPrimary} />
-          <AppText variant="body" style={{ color: colors.onPrimary, fontFamily: fonts.semibold }}>
-            {vi.tabs.add}
+      <View style={[styles.sidebar, { paddingTop: insets.top + spacing.md }]}>
+        <Glass kind="bar" radius={26} style={styles.sidePanel}>
+          <AppText variant="screenTitle" style={styles.brand}>
+            {vi.appName}
           </AppText>
-        </Pressable>
-        {items.map((it) => (
-          <SideItem key={it.key} role="tab" selected={it.focused} label={it.meta.label} onPress={it.onPress}>
-            <Ionicons
-              name={it.focused ? it.meta.iconActive : it.meta.icon}
-              size={20}
-              color={it.focused ? colors.onPrimarySoft : colors.textMuted}
-            />
-            <AppText
-              variant="body"
-              weight={it.focused ? 'semibold' : undefined}
-              style={[styles.flex, { color: it.focused ? colors.onPrimarySoft : colors.textBody }]}
-            >
-              {it.meta.label}
+          <SpringPressable
+            accessibilityRole="button"
+            accessibilityLabel={`${vi.tabs.add} (N)`}
+            onPress={() => openQuickAdd(true)}
+            scaleTo={0.97}
+            style={[styles.sideAdd, plusStyle.slice(1)]}
+          >
+            <Ionicons name="add" size={20} color={colors.onPrimary} />
+            <AppText variant="body" style={{ color: colors.onPrimary, fontFamily: fonts.semibold }}>
+              {vi.tabs.add}
             </AppText>
-            {it.live && (
-              <AppText variant="secondary" numeric weight="semibold" style={{ color: colors.primaryText }}>
-                {it.live}
-              </AppText>
-            )}
+          </SpringPressable>
+          <View style={styles.sideList}>
+            <Droplet axis="y" radius={radius.button} rect={at ?? null} />
+            {items.map((it) => (
+              <SideItem key={it.key} role="tab" selected={it.focused} label={it.meta.label} onPress={it.onPress} onLayout={measure(it.key)}>
+                <Ionicons
+                  name={it.focused ? it.meta.iconActive : it.meta.icon}
+                  size={20}
+                  color={it.focused ? colors.primaryText : colors.textMuted}
+                />
+                <AppText
+                  variant="body"
+                  weight={it.focused ? 'semibold' : undefined}
+                  style={[styles.flex, { color: it.focused ? colors.textHeading : colors.textBody }]}
+                >
+                  {it.meta.label}
+                </AppText>
+                {it.live && (
+                  <AppText variant="secondary" numeric weight="semibold" style={{ color: colors.primaryText }}>
+                    {it.live}
+                  </AppText>
+                )}
+              </SideItem>
+            ))}
+          </View>
+          <View style={styles.flex} />
+          <SideItem role="button" label={vi.tabs.settings} onPress={() => router.push('/settings')}>
+            <Ionicons name="settings-outline" size={20} color={colors.textMuted} />
+            <AppText variant="body" tone="muted">
+              {vi.tabs.settings}
+            </AppText>
           </SideItem>
-        ))}
-        <View style={styles.flex} />
-        <SideItem role="button" label={vi.tabs.settings} onPress={() => router.push('/settings')}>
-          <Ionicons name="settings-outline" size={20} color={colors.textMuted} />
-          <AppText variant="body" tone="muted">
-            {vi.tabs.settings}
-          </AppText>
-        </SideItem>
+        </Glass>
       </View>
     );
   }
 
   const left = items.slice(0, 2);
   const right = items.slice(2);
-  const renderTab = (it: (typeof items)[number]) => (
-    <Pressable
-      key={it.key}
-      accessibilityRole="tab"
-      accessibilityState={{ selected: it.focused }}
-      accessibilityLabel={it.live ? vi.pomodoro.tabRunning(it.live) : it.meta.label}
-      onPress={it.onPress}
-      style={styles.tab}
-    >
-      <Ionicons
-        name={it.focused ? it.meta.iconActive : it.meta.icon}
-        size={22}
-        color={it.focused || it.live ? colors.primaryText : colors.textMuted}
-      />
-      <AppText
-        variant="meta"
-        numeric={!!it.live}
-        numberOfLines={1}
-        weight={it.focused || it.live ? 'semibold' : undefined}
-        style={[styles.tabLabel, narrow && styles.tabLabelNarrow, { color: it.focused || it.live ? colors.primaryText : colors.textMuted }]}
-        maxFontSizeMultiplier={1.2}
+  const renderTab = (it: (typeof items)[number]) => {
+    const lit = it.focused || !!it.live;
+    return (
+      <SpringPressable
+        key={it.key}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: it.focused }}
+        accessibilityLabel={it.live ? vi.pomodoro.tabRunning(it.live) : it.meta.label}
+        onPress={it.onPress}
+        onLayout={measure(it.key)}
+        scaleTo={0.9}
+        style={styles.tab}
       >
-        {it.live ?? it.meta.label}
-      </AppText>
-    </Pressable>
-  );
+        <Ionicons name={it.focused ? it.meta.iconActive : it.meta.icon} size={22} color={lit ? colors.primaryText : colors.textMuted} />
+        <AppText
+          variant="meta"
+          numeric={!!it.live}
+          numberOfLines={1}
+          weight={lit ? 'semibold' : undefined}
+          style={[styles.tabLabel, narrow && styles.tabLabelNarrow, { color: lit ? colors.primaryText : colors.textMuted }]}
+          maxFontSizeMultiplier={1.2}
+        >
+          {it.live ?? it.meta.label}
+        </AppText>
+      </SpringPressable>
+    );
+  };
 
   return (
-    <View
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 12) }]}
-    >
-      {left.map(renderTab)}
-      <View style={styles.tab}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={vi.tabs.add}
-          onPress={() => openQuickAdd(true)}
-          style={({ pressed }) => [styles.plus, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }, effects.primaryButton]}
-        >
-          <Ionicons name="add" size={28} color={colors.onPrimary} />
-        </Pressable>
-      </View>
-      {right.map(renderTab)}
+    <View pointerEvents="box-none" style={[styles.floatWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <Glass kind="bar" radius={TAB_BAR_HEIGHT / 2} style={styles.bar}>
+        <Droplet radius={22} rect={at ? { x: at.x - 1 + 3, y: at.y - 1 + 2, width: at.width - 6, height: at.height - 4 } : null} />
+        {left.map(renderTab)}
+        <View style={styles.tab}>
+          <SpringPressable
+            accessibilityRole="button"
+            accessibilityLabel={vi.tabs.add}
+            onPress={() => openQuickAdd(true)}
+            scaleTo={0.88}
+            style={plusStyle}
+          >
+            <Ionicons name="add" size={28} color={colors.onPrimary} />
+          </SpringPressable>
+        </View>
+        {right.map(renderTab)}
+      </Glass>
     </View>
   );
 }
@@ -159,41 +195,55 @@ function SideItem({
   selected = false,
   label,
   onPress,
+  onLayout,
 }: {
   children: ReactNode;
   role: 'tab' | 'button';
   selected?: boolean;
   label: string;
   onPress: () => void;
+  onLayout?: (e: LayoutChangeEvent) => void;
 }) {
   const { colors } = useTheme();
   const [hovered, setHovered] = useState(false);
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole={role}
       accessibilityState={{ selected }}
       accessibilityLabel={label}
       onPress={onPress}
+      onLayout={onLayout}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
-      style={[styles.sideItem, (selected || hovered) && { backgroundColor: selected ? colors.primarySoft : colors.surface2 }]}
+      scaleTo={0.97}
+      style={[styles.sideItem, hovered && !selected && { backgroundColor: fade(colors.textHeading, 0.06) }]}
     >
       {children}
-    </Pressable>
+    </SpringPressable>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, paddingTop: 6, paddingHorizontal: 6 },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: touchTarget, gap: 2, minWidth: 0 },
+  floatWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.md },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: TAB_BAR_HEIGHT,
+    paddingHorizontal: 5,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', height: TAB_BAR_HEIGHT - 12, gap: 2, minWidth: 0 },
   // Labels may be a little wider than a 6-slot column on small phones: centred, never wrapped.
   // maxWidth overrides react-native-web's one-line maxWidth: 100%: a label may spill a little past a
   // narrow slot (320 px) instead of being cut to "Pomod…".
   tabLabel: { width: 72, maxWidth: 72, textAlign: 'center' },
   tabLabelNarrow: { fontSize: 11 },
-  plus: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  sidebar: { width: 240, borderRightWidth: 1, paddingHorizontal: spacing.md, paddingBottom: spacing.xl, gap: spacing.xs },
+  plus: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  sidebar: { width: 256, paddingLeft: spacing.md, paddingBottom: spacing.md },
+  sidePanel: { flex: 1, paddingHorizontal: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md, gap: spacing.xs },
   brand: { paddingHorizontal: spacing.md, marginBottom: spacing.lg },
   sideAdd: {
     flexDirection: 'row',
@@ -204,6 +254,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     marginBottom: spacing.md,
   },
+  sideList: { gap: spacing.xs },
   sideItem: {
     flexDirection: 'row',
     alignItems: 'center',

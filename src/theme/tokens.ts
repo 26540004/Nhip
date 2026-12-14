@@ -6,7 +6,7 @@
  * Components read everything through `useTheme()`; nothing outside this folder hardcodes a
  * colour or a font name.
  */
-import type { ViewStyle } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 
 export type ThemeName = 'neow' | 'meiow';
 
@@ -71,15 +71,28 @@ export interface ColorTokens {
   checkRing: string;
   grabber: string;
   priority: { 1: PriorityColor; 2: PriorityColor; 3: PriorityColor };
+  /** Pomodoro countdown ring. */
   dial: {
-    disc: string;
-    tickMinor: string;
-    tickMajor: string;
     track: string;
     progress: string;
     inner: string;
-    knob: string;
-    knobStroke: string;
+  };
+  /** Clock time picker: tick lines, the current value, the glint and glow while it turns. */
+  clock: {
+    face: string;
+    faceBorder: string;
+    /** Centre disc behind the digits. */
+    inner: string;
+    tick: string;
+    tickMajor: string;
+    /** The tick of the current value. */
+    head: string;
+    /** Soft light around the head and the rim while turning. */
+    glow: string;
+    /** Comet tail that trails the head in the direction of the turn. */
+    glint: string;
+    /** Capsule behind the digits the ring is changing. */
+    activeBg: string;
   };
 }
 
@@ -128,14 +141,20 @@ export const neowColors: ColorTokens = {
     3: { fg: '#5EF2C8', bg: '#0F3330' },
   },
   dial: {
-    disc: '#11132B',
-    tickMinor: '#343A72',
-    tickMajor: '#B9A6FF',
     track: '#241E5A',
     progress: '#FF5FCB',
     inner: '#0D0F25',
-    knob: '#0D0F25',
-    knobStroke: '#FF5FCB',
+  },
+  clock: {
+    face: '#0E1130',
+    faceBorder: 'rgba(185,166,255,0.18)',
+    inner: 'rgba(8,10,26,0.72)',
+    tick: '#2E3468',
+    tickMajor: '#7368D1',
+    head: '#F3F1FF',
+    glow: 'rgba(185,166,255,0.55)',
+    glint: '#C9B8FF',
+    activeBg: 'rgba(111,77,255,0.22)',
   },
 };
 
@@ -184,16 +203,25 @@ export const meiowColors: ColorTokens = {
     3: { fg: '#3F6B32', bg: '#E4F1DD' },
   },
   dial: {
-    disc: '#FFF8F7',
-    tickMinor: '#E8C9D0',
-    tickMajor: '#B8335A',
     track: '#FFE1E8',
     progress: '#F48CA8',
     inner: '#FFFFFF',
-    knob: '#FFFFFF',
-    knobStroke: '#B8335A',
+  },
+  clock: {
+    face: '#FFFFFF',
+    faceBorder: '#F3D9DD',
+    inner: 'rgba(255,244,241,0.85)',
+    tick: '#EFD6DC',
+    tickMajor: '#D78EA3',
+    head: '#B8335A',
+    glow: 'rgba(232,93,130,0.38)',
+    glint: '#E85D82',
+    activeBg: 'rgba(232,93,130,0.13)',
   },
 };
+
+/** Web: the soft colour blobs stay put relative to the window, so the sidebar and the page meet seamlessly. */
+const fixedOnWeb = (Platform.OS === 'web' ? { backgroundAttachment: 'fixed' } : {}) as ViewStyle;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
@@ -205,6 +233,13 @@ export const touchTarget = 44;
 export const motion = {
   sheetMs: 280,
   proposalStaggerMs: 40,
+  /** Springs (Reanimated): sheets settle with a small bounce; presses squash and bounce back. */
+  sheetSpring: { damping: 20, stiffness: 230, mass: 0.9 },
+  pressIn: { damping: 22, stiffness: 520, mass: 0.6 },
+  pressOut: { damping: 11, stiffness: 300, mass: 0.7 },
+  /** The selection droplet: a quick head and a lazier tail, so it stretches while it moves. */
+  dropletHead: { damping: 18, stiffness: 320, mass: 0.7 },
+  dropletTail: { damping: 22, stiffness: 140, mass: 0.9 },
 } as const;
 
 export const breakpoints = { twoPane: 768, desktop: 1024 } as const;
@@ -216,6 +251,12 @@ export function alpha(hex: string, a: number): string {
   const h = hex.replace('#', '');
   const n = parseInt(h.length === 3 ? h.replace(/./g, (c) => c + c) : h.slice(0, 6), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/** Same colour with another opacity: works on `#RRGGBB` and `rgba(r,g,b,a)` tokens. */
+export function fade(color: string, a: number): string {
+  const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(color);
+  return m ? `rgba(${m[1]},${m[2]},${m[3]},${a})` : alpha(color, a);
 }
 
 export function spaceColor(c: ColorTokens, space: Space): { solid: string; soft: string; text: string } {
@@ -242,6 +283,41 @@ export interface ThemeEffects {
   hero: ViewStyle;
   /** Around a selected option card. */
   selected: ViewStyle;
+}
+
+/**
+ * Liquid Glass (Apple-like): translucent surfaces that blur what is behind them (web:
+ * backdrop-filter; iPhone: expo-blur), with a bright rim, a soft sheen and springy motion.
+ */
+export interface GlassTokens {
+  /** Floating bars, glass buttons, toasts (blurred). */
+  fill: string;
+  /** Sheets and dialogs: more opaque so their content stays easy to read. */
+  fillStrong: string;
+  /** Cards. No live blur: over the soft screen background it reads the same and lists stay fast. */
+  card: string;
+  border: string;
+  /** Inner top rim: the specular edge of the glass. */
+  highlight: string;
+  /** Under floating glass. */
+  shadow: string;
+  /** Diagonal sheen across a surface. */
+  sheen: string;
+  /** Gloss on filled buttons. */
+  gloss: string;
+  /** Web backdrop-filter: blur radius (px) and colour boost (%). */
+  blur: number;
+  saturate: number;
+  /** iPhone (expo-blur). */
+  nativeIntensity: number;
+  nativeTint: 'dark' | 'light';
+  /** Selected tab / segment "droplet". */
+  tint: string;
+  tintBorder: string;
+  /** Screen background: base colour plus soft colour blobs, so the glass has something to show. */
+  screen: ViewStyle;
+  /** Blur of the page behind a sheet (web). */
+  backdropBlur: number;
 }
 
 /** Pixel mascot palette: keys match the letters of the sprite grids in `features/mascot/sprites.ts`. */
@@ -271,6 +347,7 @@ export interface Theme {
   radius: typeof radius;
   fonts: ThemeFonts;
   effects: ThemeEffects;
+  glass: GlassTokens;
   mascot: MascotPalette;
 }
 
@@ -297,6 +374,31 @@ export const neowTheme: Theme = {
     hero: { boxShadow: '0 12px 32px rgba(0, 0, 0, 0.35)' },
     selected: { boxShadow: '0 0 18px rgba(124, 92, 255, 0.35)' },
   },
+  glass: {
+    fill: 'rgba(24, 27, 60, 0.55)',
+    fillStrong: 'rgba(18, 21, 46, 0.86)',
+    card: 'rgba(23, 26, 56, 0.66)',
+    border: 'rgba(185, 166, 255, 0.18)',
+    highlight: 'rgba(255, 255, 255, 0.14)',
+    shadow: '0 12px 36px rgba(0, 0, 0, 0.45)',
+    sheen: 'linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0) 65%)',
+    gloss: 'linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.05) 55%, rgba(255, 255, 255, 0) 100%)',
+    blur: 24,
+    saturate: 170,
+    nativeIntensity: 40,
+    nativeTint: 'dark',
+    tint: 'rgba(124, 92, 255, 0.26)',
+    tintBorder: 'rgba(185, 166, 255, 0.42)',
+    screen: {
+      ...fixedOnWeb,
+      backgroundColor: neowColors.bg,
+      backgroundImage:
+        'radial-gradient(circle at 8% 0%, rgba(111, 77, 255, 0.24) 0%, rgba(111, 77, 255, 0) 45%), ' +
+        'radial-gradient(circle at 100% 40%, rgba(255, 95, 203, 0.12) 0%, rgba(255, 95, 203, 0) 38%), ' +
+        'radial-gradient(circle at 10% 100%, rgba(76, 201, 255, 0.10) 0%, rgba(76, 201, 255, 0) 40%)',
+    },
+    backdropBlur: 6,
+  },
   mascot: { o: '#B26BFF', f: '#15121F', s: '#221B33', c: '#2A2340', p: '#FF5FCB', e: '#4CC9FF', w: '#FFFFFF', glow: '#B26BFF' },
 };
 
@@ -310,6 +412,31 @@ export const meiowTheme: Theme = {
     primaryButton: { boxShadow: '0 4px 0 #8E2445' },
     hero: { boxShadow: '0 3px 0 #F6E2E5' },
     selected: {},
+  },
+  glass: {
+    fill: 'rgba(255, 255, 255, 0.60)',
+    fillStrong: 'rgba(255, 251, 250, 0.90)',
+    card: 'rgba(255, 255, 255, 0.72)',
+    border: 'rgba(214, 160, 172, 0.45)',
+    highlight: 'rgba(255, 255, 255, 0.95)',
+    shadow: '0 10px 28px rgba(184, 51, 90, 0.12)',
+    sheen: 'linear-gradient(160deg, rgba(255, 255, 255, 0.70) 0%, rgba(255, 255, 255, 0.18) 42%, rgba(255, 255, 255, 0) 70%)',
+    gloss: 'linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0) 100%)',
+    blur: 20,
+    saturate: 150,
+    nativeIntensity: 50,
+    nativeTint: 'light',
+    tint: 'rgba(232, 93, 130, 0.14)',
+    tintBorder: 'rgba(232, 93, 130, 0.32)',
+    screen: {
+      ...fixedOnWeb,
+      backgroundColor: meiowColors.bg,
+      backgroundImage:
+        'radial-gradient(circle at 92% 0%, rgba(244, 140, 168, 0.30) 0%, rgba(244, 140, 168, 0) 42%), ' +
+        'radial-gradient(circle at 0% 55%, rgba(255, 190, 140, 0.22) 0%, rgba(255, 190, 140, 0) 40%), ' +
+        'radial-gradient(circle at 85% 100%, rgba(200, 170, 255, 0.20) 0%, rgba(200, 170, 255, 0) 40%)',
+    },
+    backdropBlur: 4,
   },
   mascot: { o: '#4A3326', f: '#F2A65A', s: '#D9822B', c: '#FFE6C9', p: '#F4A6B5', e: '#2B1D14', w: '#FFFFFF', glow: null },
 };

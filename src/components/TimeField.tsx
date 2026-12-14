@@ -1,7 +1,7 @@
 /**
- * Time field: a pill showing "08:00"; tapping opens a sheet with the rotary dial (every
- * minute, tick sounds) and a "Gõ giờ" box for typing it directly ("9:07", "907", "21h30").
- * Same on iPhone and web.
+ * Time field: a pill showing "08:00"; tapping opens a sheet with the clock picker (tick lines,
+ * digital clock in the middle, every minute, tick sounds) and a "Gõ giờ" box for typing it
+ * directly ("9:07", "907", "21h30"). Same on iPhone and web.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
@@ -16,7 +16,7 @@ import { textStyle } from '../theme/typography';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
-import { TimeDial } from './TimeDial';
+import { ClockPicker } from './ClockPicker';
 import { noOutline } from '../theme/web';
 
 function toMinutes(value: string | null): number {
@@ -114,7 +114,7 @@ export function TimeField({
           </Pressable>
         </View>
 
-        <TimeDial value={total} onChange={setTotal} onTick={sound ? playTick : undefined} size={dialSize} />
+        <ClockPicker value={total} onChange={setTotal} onTick={sound ? playTick : undefined} size={dialSize} />
 
         <View style={styles.typeRow}>
           <AppText variant="secondary" weight="semibold" style={{ color: colors.textBody }}>

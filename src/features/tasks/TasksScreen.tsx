@@ -33,7 +33,7 @@ import { onTaskToggled } from '../mascot/events';
 type Row = { type: 'header'; key: TaskGroupKey; count: number } | { type: 'task'; task: Task };
 
 export function TasksScreen() {
-  const { colors } = useTheme();
+  const { colors, glass } = useTheme();
   const insets = useInsets();
   const { mode } = useResponsive();
   const now = useNow();
@@ -163,9 +163,9 @@ export function TasksScreen() {
     </View>
   );
 
-  if (!split) return <View style={[styles.flex, { backgroundColor: colors.bg }]}>{list}</View>;
+  if (!split) return <View style={[styles.flex, glass.screen]}>{list}</View>;
   return (
-    <View style={[styles.split, { backgroundColor: colors.bg }]}>
+    <View style={[styles.split, glass.screen]}>
       <View style={[styles.listPane, { borderRightColor: colors.border }]}>{list}</View>
       <View style={[styles.flex, { paddingTop: insets.top + spacing.sm }]}>
         {selected ? (

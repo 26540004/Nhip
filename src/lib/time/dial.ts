@@ -1,7 +1,6 @@
 /**
- * Maths for the rotary time dial (TimeField). One turn of the knob = 60 minutes; going past
- * 12 o'clock carries into the next/previous hour, like turning an air-conditioner knob.
- * Pure functions, unit-tested.
+ * Time-of-day helpers for TimeField and the clock picker (ring maths in `clock.ts`):
+ * wrapping, tick sounds, part of the day, the "Gõ giờ" parser. Pure functions, unit-tested.
  */
 export const DAY_MINUTES = 1440;
 
@@ -13,36 +12,10 @@ export function wrapDay(total: number): number {
   return ((Math.round(total) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
 }
 
-/** Minute (0–59) under a point given relative to the dial centre (y grows downwards). */
-export function minuteFromPoint(dx: number, dy: number): number {
-  let a = Math.atan2(dx, -dy);
-  if (a < 0) a += Math.PI * 2;
-  return Math.round((a / (Math.PI * 2)) * 60) % 60;
-}
-
-/** Signed change between two knob positions, taking the short way round (−30…30). */
-export function knobDelta(prev: number, next: number): number {
-  let d = next - prev;
-  if (d > 30) d -= 60;
-  if (d < -30) d += 60;
-  return d;
-}
-
 /** What to sound when the value moves from `prev` to `next`. */
 export function tickKind(prev: number, next: number): TickKind {
   if (Math.floor(wrapDay(prev) / 60) !== Math.floor(wrapDay(next) / 60)) return 'hour';
   return wrapDay(next) % 5 === 0 ? 'five' : 'one';
-}
-
-/** Sets the minute of `total` to `minute`, keeping its hour (a tap on the dial). */
-export function withMinute(total: number, minute: number): number {
-  return Math.floor(wrapDay(total) / 60) * 60 + (((minute % 60) + 60) % 60);
-}
-
-/** Point on the dial for a minute, relative to the centre. */
-export function pointForMinute(minute: number, radius: number): { x: number; y: number } {
-  const a = (minute * 6 * Math.PI) / 180;
-  return { x: radius * Math.sin(a), y: -radius * Math.cos(a) };
 }
 
 export function dayPart(hour: number): DayPart {

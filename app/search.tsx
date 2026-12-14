@@ -18,7 +18,7 @@ import { noOutline } from '../src/theme/web';
 const ICON = { task: 'checkbox-outline', note: 'document-text-outline', transcript: 'mic-outline' } as const;
 
 export default function SearchScreen() {
-  const { colors, fonts } = useTheme();
+  const { colors, fonts, glass } = useTheme();
   const insets = useInsets();
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -36,7 +36,7 @@ export default function SearchScreen() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.sm }]}>
+    <View style={[styles.root, glass.screen, { paddingTop: insets.top + spacing.sm }]}>
       <View style={styles.bar}>
         <View style={[styles.inputWrap, { backgroundColor: colors.surface2, borderColor: focused ? colors.primaryText : colors.border }]}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
