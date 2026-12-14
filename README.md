@@ -404,6 +404,7 @@ Bucket lưu trữ `attachments` được tạo ở chế độ **private**; file
 6. **Publishing status → bấm "Publish app" để chuyển sang "In production".** Nút này chỉ bật khi Branding có đủ trang chủ, link chính sách riêng tư và Authorized domains (bước 3); form Branding không báo thiếu, để chuột lên nút Publish sẽ hiện mục còn thiếu. Ở trạng thái "Testing", refresh token hết hạn sau 7 ngày và bạn sẽ phải kết nối lại mỗi tuần. Với mục đích cá nhân, ứng dụng chưa xác minh ở trạng thái "In production" vẫn dùng được; khi đăng nhập Google sẽ cảnh báo "Google chưa xác minh ứng dụng này" → chọn **Nâng cao → Đi tới Nhip (không an toàn)**.
 7. Credentials → Create OAuth client ID → **Web application**; Authorized redirect URI: `https://<project-ref>.supabase.co/functions/v1/gcal-auth/callback`.
 8. Lưu Client ID / Secret bằng `supabase secrets set`.
+9. Kiểm tra (không lộ secret): trong SQL Editor chạy `select public.invoke_edge_function('gcal-auth', '{}');` rồi đọc `net._http_response` của id đó. Đúng hết thì có `"client":"ok"` (Google nhận Client ID + Secret), `"consentPage":"ok"`, `"redirectUri":"ok"`. Lỗi thường gặp: `client_not_found` (dán nhầm Client ID), `wrong_secret`, `redirect_uri_mismatch` (chưa thêm redirect URI vào client), `"redirectUri":"different"` (secret khác địa chỉ callback).
 
 ---
 

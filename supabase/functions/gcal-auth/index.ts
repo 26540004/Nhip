@@ -5,13 +5,14 @@
  *   GET  /gcal-auth/callback?code&state    (Google)   → 302 to return_to?gcal=connected|error
  *   POST { action: 'calendars' }          (user JWT) → { calendars: [...] }
  *   POST { action: 'disconnect' }         (user JWT) → { ok: true }
+ *   POST {}                       (service key / cron token) → config check (health.ts), no secrets
  *
  * Deploy with --no-verify-jwt (Google's redirect carries no Supabase JWT); every POST
  * action verifies the user's JWT itself, the callback verifies an HMAC-signed state.
  * The refresh token is stored in Supabase Vault and never returned to the client.
  */
 import { z } from 'zod';
-import { env, getUser, serviceClient } from '../_shared/context.ts';
+import { env, getUser, isServiceCall, serviceClient } from '../_shared/context.ts';
 import { accessTokenFor, GoogleCalendar, markRevoked, oauthConfig, stateSecret } from '../_shared/gcal-store.ts';
 import {
   buildAuthUrl,
@@ -24,6 +25,7 @@ import {
   verifyState,
 } from '../_shared/google.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
+import { checkGcalConfig } from './health.ts';
 
 const FN = 'gcal-auth';
 const Body = z.discriminatedUnion('action', [
@@ -90,6 +92,12 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === 'GET' && url.pathname.endsWith('/callback')) return handleCallback(url);
   if (req.method !== 'POST') return errorResponse('bad_request', 405);
+
+  if (await isServiceCall(req)) {
+    const health = await checkGcalConfig(env);
+    log(FN, { event: 'config_check', client: health.client, consent: health.consentPage, redirect: health.redirectUri });
+    return json(health);
+  }
 
   const auth = await getUser(req);
   if (!auth) return errorResponse('unauthorized', 401);
