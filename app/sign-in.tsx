@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useInsets } from '../src/hooks/useInsets';
 import { AppText } from '../src/components/AppText';
 import { Button } from '../src/components/Button';
@@ -9,6 +9,7 @@ import { clearAuthErrorFromAddress, dismissAuthError, useSessionStore } from '..
 import { isAppleSignInAvailable, signInWithApple, signInWithGoogle } from '../src/features/auth/signIn';
 import { vi } from '../src/i18n/vi';
 import { ApiError } from '../src/lib/api/supabase';
+import { PRIVACY_URL } from '../src/lib/links';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { spacing } from '../src/theme/tokens';
 
@@ -77,6 +78,17 @@ export default function SignIn() {
             {shownError}
           </AppText>
         )}
+        {/* Google's consent screen points here: the home page must link to the policy. */}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={vi.auth.privacy}
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
+          style={({ pressed }) => [styles.privacy, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <AppText variant="secondary" tone="muted" style={styles.underline}>
+            {vi.auth.privacy}
+          </AppText>
+        </Pressable>
       </View>
     </View>
   );
@@ -88,4 +100,6 @@ const styles = StyleSheet.create({
   logo: { width: 72, height: 72, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
   actions: { gap: spacing.md, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  privacy: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
+  underline: { textDecorationLine: 'underline' },
 });

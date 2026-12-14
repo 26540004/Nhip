@@ -41,8 +41,15 @@ async function trimAssets() {
 }
 
 /** Saves a fresh app shell and pre-fetches the files it needs, so the next start works offline. */
+/** The app shell loads the Expo web bundle; static pages (/privacy.html) do not. */
+function isAppShell(html) {
+  return /src="\/_expo\/static\/js\//.test(html);
+}
+
 async function saveShell(response) {
   const html = await response.clone().text();
+  // Opening a static page must not replace the shell, or the app would open that page offline.
+  if (!isAppShell(html)) return;
   const shell = await caches.open(SHELL_CACHE);
   await shell.put(SHELL_URL, response.clone());
   const assets = await caches.open(ASSET_CACHE);

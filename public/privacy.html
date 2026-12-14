@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chính sách quyền riêng tư · Nhịp</title>
+    <meta name="description" content="Nhịp lưu dữ liệu gì, dùng vào việc gì, gửi cho ai và cách xoá dữ liệu." />
+    <meta name="theme-color" content="#0A0C1D" />
+    <link rel="icon" href="/favicon.ico" />
+    <script>
+      // Same look as the app: Neow (dark) by default, Meiow (light) if chosen in the app.
+      try {
+        var saved = JSON.parse(localStorage.getItem('nhip-prefs-v1') || '{}');
+        if (saved.state && saved.state.theme === 'meiow') {
+          document.documentElement.setAttribute('data-theme', 'meiow');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#FFF4F1');
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      /* Neow / Meiow colours from src/theme/tokens.ts (a static page cannot use useTheme). */
+      :root {
+        color-scheme: dark;
+        --bg: #0a0c1d;
+        --surface: #13162e;
+        --border: #272c55;
+        --heading: #f3f1ff;
+        --body: #c8c6e8;
+        --muted: #9a98c2;
+        --link: #b9a6ff;
+        --soft: #241e5a;
+      }
+      :root[data-theme='meiow'] {
+        color-scheme: light;
+        --bg: #fff4f1;
+        --surface: #ffffff;
+        --border: #f3d9dd;
+        --heading: #3e2a2f;
+        --body: #5e474d;
+        --muted: #7d6268;
+        --link: #b8335a;
+        --soft: #ffe1e8;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--body);
+        font:
+          16px/1.65 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        /* Bottom room so the hosting badge never covers the last lines. */
+        padding: 32px 20px 120px;
+      }
+      .brand {
+        color: var(--link);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      h1 {
+        color: var(--heading);
+        font-size: 1.75rem;
+        line-height: 1.25;
+        margin: 16px 0 4px;
+      }
+      h2 {
+        color: var(--heading);
+        font-size: 1.2rem;
+        line-height: 1.35;
+        margin: 32px 0 8px;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin: 0 0 24px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 4px 20px 8px;
+      }
+      .card h2 {
+        margin-top: 16px;
+      }
+      ul {
+        padding-left: 1.2em;
+      }
+      li {
+        margin: 6px 0;
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 2px;
+      }
+      strong {
+        color: var(--heading);
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.85em;
+        background: var(--soft);
+        padding: 1px 5px;
+        border-radius: 6px;
+      }
+      .note {
+        border-left: 3px solid var(--link);
+        padding-left: 12px;
+      }
+      footer {
+        margin-top: 40px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+      }
+      @media (max-width: 360px) {
+        main {
+          padding: 24px 16px 120px;
+        }
+        h1 {
+          font-size: 1.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/">Nhịp</a>
+      <h1>Chính sách quyền riêng tư</h1>
+      <p class="meta">Cập nhật ngày 14/12/2026 · <a href="#english" lang="en">English summary</a></p>
+
+      <p>
+        Nhịp là ứng dụng ghi chú, việc cần làm và lịch có AI hỗ trợ, gồm trang web
+        <a href="https://nhip-notion.netlify.app">nhip-notion.netlify.app</a> và app iPhone. Nhịp do một cá nhân làm, hiện miễn phí và không
+        có quảng cáo. Trang này nói rõ Nhịp lưu dữ liệu gì, dùng vào việc gì, gửi cho ai và bạn xoá thế nào.
+      </p>
+
+      <section class="card" aria-labelledby="tom-tat">
+        <h2 id="tom-tat">Tóm tắt</h2>
+        <ul>
+          <li>Nhịp không bán dữ liệu, không chạy quảng cáo, không dùng công cụ theo dõi hay phân tích hành vi.</li>
+          <li>Mỗi tài khoản chỉ đọc được dữ liệu của chính mình.</li>
+          <li>
+            Kết nối Google Calendar là tuỳ chọn. Nhịp chỉ đọc những lịch bạn chọn, và chỉ ghi vào một lịch riêng tên "Nhịp" do app tạo.
+          </li>
+          <li>
+            AI chỉ chạy khi bạn dùng tính năng AI, và chỉ nhận phần nội dung cần cho việc đó. AI không nhận tên hay nội dung sự kiện Google
+            Calendar của bạn.
+          </li>
+        </ul>
+      </section>
+
+      <h2>1. Dữ liệu Nhịp lưu</h2>
+      <ul>
+        <li>
+          <strong>Tài khoản:</strong> khi bạn đăng nhập bằng Google hoặc Apple, Nhịp nhận email và tên của tài khoản đó để tạo và nhận ra
+          tài khoản của bạn.
+        </li>
+        <li>
+          <strong>Nội dung bạn tạo:</strong> ghi chú, việc cần làm, khối lịch, ảnh, tệp, ghi âm và bản chép lời, liên kết bạn lưu, cùng các
+          cài đặt (giờ làm, giờ học, Pomodoro, giao diện...).
+        </li>
+        <li><strong>Cách bạn hay ghi:</strong> từ viết tắt và giờ giấc quen thuộc mà Nhịp học được, để hiểu ý bạn nhanh hơn.</li>
+        <li>
+          <strong>Khoá AI riêng</strong> (nếu bạn thêm): được mã hoá trong kho bí mật của máy chủ (Supabase Vault). App chỉ hiện 4 ký tự
+          cuối, không bao giờ hiện lại cả khoá.
+        </li>
+        <li>
+          <strong>Góp ý / Báo lỗi bạn gửi:</strong> nội dung, ảnh chụp đính kèm (nếu có), phiên bản app, loại thiết bị và màn hình đang mở.
+        </li>
+        <li>
+          <strong>Nhắc việc:</strong> nếu bạn bật thông báo, Nhịp lưu mã đăng ký thông báo của trình duyệt hoặc điện thoại để gửi nhắc việc.
+        </li>
+        <li>
+          <strong>Trên máy của bạn:</strong> app lưu phiên đăng nhập và một bản sao dữ liệu để dùng được khi mất mạng. Bạn xoá bản sao này ở
+          Cài đặt › Dữ liệu › Xóa bộ nhớ đệm trên máy này.
+        </li>
+      </ul>
+
+      <h2>2. Google Calendar (tuỳ chọn)</h2>
+      <p>Khi bạn bấm "Kết nối Google Calendar" trong Cài đặt, Google sẽ hỏi bạn có cho Nhịp các quyền sau không:</p>
+      <ul>
+        <li>
+          <strong>Biết email của tài khoản Google</strong> (<code>openid</code>, <code>email</code>): để cho bạn biết đang kết nối tài khoản
+          nào.
+        </li>
+        <li><strong>Xem danh sách lịch</strong> (<code>calendar.calendarlist.readonly</code>): để bạn chọn lịch nào Nhịp được đọc.</li>
+        <li><strong>Xem sự kiện</strong> (<code>calendar.events.readonly</code>): chỉ ở những lịch bạn chọn, để biết giờ nào bạn bận.</li>
+        <li>
+          <strong>Tạo một lịch riêng tên "Nhịp" và quản lý sự kiện trong lịch đó</strong>
+          (<code>calendar.app.created</code>): để đưa các khối giờ bạn đã duyệt (tên việc và giờ) sang Google Calendar. Nhịp không sửa hay
+          xoá được sự kiện ở các lịch khác của bạn.
+        </li>
+      </ul>
+      <p>Nhịp lưu trên máy chủ:</p>
+      <ul>
+        <li>Email của tài khoản Google đã kết nối, để cho bạn biết đang kết nối tài khoản nào.</li>
+        <li>Mã cho phép truy cập (refresh token), được mã hoá trong Supabase Vault.</li>
+        <li>
+          Giờ bắt đầu, giờ kết thúc, tên sự kiện và dấu "cả ngày" của các sự kiện trong những lịch bạn chọn, từ hôm qua đến 35 ngày tới.
+          Phần này được làm mới mỗi lần đồng bộ.
+        </li>
+      </ul>
+      <p>
+        Nhịp chỉ dùng dữ liệu này để hiện lịch của bạn trong mục Lịch, tránh xếp việc vào giờ bạn bận, và đưa khối giờ bạn duyệt vào lịch
+        "Nhịp". Không dùng cho việc gì khác. Khi AI đề xuất lịch, AI chỉ nhận các khung giờ trống do Nhịp tự tính ra, không nhận tên hay nội
+        dung sự kiện Google.
+      </p>
+      <p>
+        <strong>Ngắt kết nối:</strong> Cài đặt › Google Calendar › Ngắt kết nối. Nhịp thu hồi quyền với Google, xoá mã truy cập và xoá mọi
+        sự kiện Google đã lưu. Bạn cũng thu hồi được quyền bất cứ lúc nào tại
+        <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Lịch "Nhịp" trong Google Calendar vẫn là
+        của bạn; muốn thì bạn tự xoá trong Google Calendar.
+      </p>
+      <p class="note">
+        Việc Nhịp sử dụng và chuyển cho ứng dụng khác thông tin nhận được từ Google API tuân thủ
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">Chính sách dữ liệu người dùng của Google API Services</a
+        >, bao gồm các yêu cầu về Sử dụng có giới hạn (Limited Use).
+      </p>
+
+      <h2>3. AI</h2>
+      <ul>
+        <li>
+          Nhịp dùng Google Gemini cho các tính năng AI: hiểu câu bạn gõ ở Thêm nhanh, tìm việc trong ghi chú, chia nhỏ việc, đề xuất lịch,
+          chép lời và tóm tắt ghi âm.
+        </li>
+        <li>
+          AI chỉ chạy khi bạn dùng một tính năng AI, và chỉ nhận phần cần cho việc đó: câu bạn vừa gõ, ghi chú bạn bấm phân tích, ghi âm bạn
+          bấm chép lời...
+        </li>
+        <li>
+          Mỗi người dùng khoá Gemini của chính mình (Cài đặt › Khoá AI của bạn). Nếu bạn chưa có khoá và người quản trị cho phép, Nhịp dùng
+          khoá chung của Nhịp.
+        </li>
+        <li>
+          Nội dung gửi cho Gemini theo điều khoản Google áp cho khoá đó. Ở gói miễn phí (khoá chung của Nhịp cũng là gói miễn phí), Google
+          có thể dùng nội dung gửi lên để cải thiện sản phẩm và người của Google có thể đọc. Đừng đưa thông tin nhạy cảm cho AI.
+        </li>
+        <li>
+          Muốn gửi ít hơn: bật "Không gửi nội dung ghi chú cho AI" trong Cài đặt. Khi bật, AI chỉ nhận tiêu đề, thời lượng, hạn chót và giờ;
+          chép lời ghi âm và tóm tắt ghi chú sẽ tắt.
+        </li>
+      </ul>
+
+      <h2>4. Nhịp gửi dữ liệu cho ai</h2>
+      <p>Nhịp không bán, không cho thuê và không dùng dữ liệu của bạn cho quảng cáo. Dữ liệu chỉ đi qua các dịch vụ cần để app chạy:</p>
+      <ul>
+        <li><strong>Supabase:</strong> cơ sở dữ liệu, lưu tệp, đăng nhập và các hàm trên máy chủ.</li>
+        <li><strong>Netlify:</strong> lưu trữ trang web Nhịp.</li>
+        <li><strong>Google:</strong> đăng nhập, Google Calendar (nếu bạn kết nối) và Gemini (AI).</li>
+        <li><strong>Apple:</strong> đăng nhập bằng Apple.</li>
+        <li><strong>Trang web có liên kết bạn dán vào:</strong> máy chủ Nhịp mở liên kết đó để lấy tiêu đề và ảnh xem trước.</li>
+      </ul>
+      <p>Ngoài ra, Nhịp chỉ cung cấp dữ liệu khi pháp luật bắt buộc.</p>
+
+      <h2>5. Ai xem được dữ liệu của bạn</h2>
+      <ul>
+        <li>Cơ sở dữ liệu khoá theo từng tài khoản: mỗi người chỉ đọc được dữ liệu của mình.</li>
+        <li>
+          Người làm Nhịp không đọc nội dung của bạn, trừ góp ý và báo lỗi bạn tự gửi (kèm tên hiển thị, không kèm email), khi cần xử lý sự
+          cố bảo mật, hoặc khi pháp luật yêu cầu.
+        </li>
+      </ul>
+
+      <h2>6. Lưu bao lâu, xuất và xoá thế nào</h2>
+      <ul>
+        <li>Dữ liệu của bạn được giữ cho đến khi bạn xoá nó hoặc xoá tài khoản.</li>
+        <li>Tệp ghi âm tự xoá 14 ngày sau khi chép lời xong (bạn xoá sớm hơn được). Bản chép lời vẫn được giữ.</li>
+        <li>Sự kiện Google Calendar chỉ giữ trong khoảng đồng bộ, và bị xoá hết khi bạn ngắt kết nối.</li>
+        <li>Xuất toàn bộ dữ liệu: Cài đặt › Dữ liệu › Xuất dữ liệu (.zip).</li>
+        <li>
+          <strong>Xoá tài khoản:</strong> gửi yêu cầu ở Cài đặt › Góp ý / Báo lỗi. Trong vòng 30 ngày, Nhịp xoá tài khoản cùng toàn bộ dữ
+          liệu, kể cả tệp, khoá AI và kết nối Google.
+        </li>
+      </ul>
+
+      <h2>7. Bảo mật</h2>
+      <p>
+        Mọi kết nối đều được mã hoá (HTTPS). Mã truy cập Google và khoá AI được mã hoá trong Supabase Vault. Khoá bí mật của máy chủ không
+        bao giờ nằm trong app hay trang web.
+      </p>
+
+      <h2>8. Trẻ em</h2>
+      <p>Nhịp không dành cho trẻ em dưới 13 tuổi.</p>
+
+      <h2>9. Thay đổi</h2>
+      <p>Khi chính sách này thay đổi, ngày cập nhật ở đầu trang sẽ đổi theo. Thay đổi quan trọng sẽ được báo trong app.</p>
+
+      <h2>10. Liên hệ</h2>
+      <p>Gửi câu hỏi hoặc yêu cầu trong app: Cài đặt › Góp ý / Báo lỗi.</p>
+
+      <section id="english" lang="en" class="card" aria-labelledby="english-title">
+        <h2 id="english-title">English summary</h2>
+        <ul>
+          <li>
+            Nhịp is a notes, tasks and calendar app with AI assistance (web app at nhip-notion.netlify.app and an iPhone app), made by an
+            individual developer. It is free and has no ads, trackers or analytics.
+          </li>
+          <li>
+            Stored data: your account email and name (Google or Apple sign-in), the notes, tasks, schedule blocks, files, recordings and
+            settings you create, and feedback you choose to send. Each account can read only its own data.
+          </li>
+          <li>
+            Google Calendar is optional and asks for <code>openid</code> and <code>email</code> (to show which account is connected),
+            <code>calendar.calendarlist.readonly</code> (to pick which calendars to read), <code>calendar.events.readonly</code> (busy times
+            of the calendars you pick) and <code>calendar.app.created</code> (a dedicated "Nhịp" calendar for the time blocks you approve).
+            Nhịp stores the connected account's email, an encrypted refresh token, and the start, end, title and all-day flag of events from
+            yesterday to 35 days ahead. This data is used only to show your schedule, to avoid your busy times and to write the blocks you
+            approve. It is never sold or used for ads, and event titles or details are never sent to AI models.
+          </li>
+          <li>
+            AI features use Google Gemini, only when you use them and only with the content they need. On Gemini's free tier, Google may use
+            submitted content to improve its products.
+          </li>
+          <li>
+            Disconnecting Google Calendar revokes access and deletes the token and stored events; you can also revoke access at
+            myaccount.google.com/permissions. To delete your account and all its data, send a request from Settings › Feedback; it is
+            completed within 30 days.
+          </li>
+        </ul>
+        <p class="note">
+          Nhịp's use and transfer to any other app of information received from Google APIs will adhere to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including
+          the Limited Use requirements.
+        </p>
+      </section>
+
+      <footer><a href="/">← Về Nhịp</a></footer>
+    </main>
+  </body>
+</html>

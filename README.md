@@ -398,10 +398,10 @@ Bucket lưu trữ `attachments` được tạo ở chế độ **private**; file
 
 1. console.cloud.google.com → tạo project "Nhip".
 2. APIs & Services → Library → bật **Google Calendar API**.
-3. OAuth consent screen → User type **External** → điền tên ứng dụng, email hỗ trợ.
+3. OAuth consent screen → User type **External** → điền tên ứng dụng, email hỗ trợ. Ở **Branding › App domain** điền: Application home page `https://<web>` (ví dụ `https://nhip-notion.netlify.app`), Application privacy policy link `https://<web>/privacy.html` (trang `public/privacy.html`), Terms of service để trống; **Authorized domains**: tên miền web (`nhip-notion.netlify.app`) và `<project-ref>.supabase.co`. Không tải logo (có logo thì Google bắt xác minh).
 4. Data Access → Add scopes: `openid`, `email`, `.../auth/calendar.calendarlist.readonly`, `.../auth/calendar.events.readonly`, `.../auth/calendar.app.created` (đã đối chiếu danh sách scope Calendar API hiện hành của Google; lý do chọn ở mục "Đồng bộ Google Calendar").
 5. Test users: thêm email Google của bạn.
-6. **Publishing status → bấm "Publish app" để chuyển sang "In production".** Ở trạng thái "Testing", refresh token hết hạn sau 7 ngày và bạn sẽ phải kết nối lại mỗi tuần. Với mục đích cá nhân, ứng dụng chưa xác minh ở trạng thái "In production" vẫn dùng được; khi đăng nhập Google sẽ cảnh báo "Google chưa xác minh ứng dụng này" → chọn **Nâng cao → Đi tới Nhip (không an toàn)**.
+6. **Publishing status → bấm "Publish app" để chuyển sang "In production".** Nút này chỉ bật khi Branding có đủ trang chủ, link chính sách riêng tư và Authorized domains (bước 3); form Branding không báo thiếu, để chuột lên nút Publish sẽ hiện mục còn thiếu. Ở trạng thái "Testing", refresh token hết hạn sau 7 ngày và bạn sẽ phải kết nối lại mỗi tuần. Với mục đích cá nhân, ứng dụng chưa xác minh ở trạng thái "In production" vẫn dùng được; khi đăng nhập Google sẽ cảnh báo "Google chưa xác minh ứng dụng này" → chọn **Nâng cao → Đi tới Nhip (không an toàn)**.
 7. Credentials → Create OAuth client ID → **Web application**; Authorized redirect URI: `https://<project-ref>.supabase.co/functions/v1/gcal-auth/callback`.
 8. Lưu Client ID / Secret bằng `supabase secrets set`.
 

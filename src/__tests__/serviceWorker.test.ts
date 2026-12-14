@@ -205,6 +205,16 @@ describe('service worker: offline app shell', () => {
     expect(offline?.body).toContain('entry-abc.js');
   });
 
+  it('a static page (privacy policy) opens online but never replaces the saved app shell', async () => {
+    const w = loadCachingWorker({ ...pages, '/privacy.html': '<html><body><h1>Chính sách quyền riêng tư</h1></body></html>' });
+    await w.run('install', {});
+    const policy = await w.nav('/privacy.html');
+    expect(policy?.body).toContain('Chính sách');
+    w.setOnline(false);
+    const offline = await w.nav('/');
+    expect(offline?.body).toContain('entry-abc.js');
+  });
+
   it('an update is picked up as soon as the network answers', async () => {
     const w = loadCachingWorker(pages);
     await w.run('install', {});

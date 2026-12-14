@@ -34,5 +34,9 @@ Read `AGENTS.md` (Expo rules) and the README section "Cấu trúc" first. Keep t
   `useTheme()` (`src/theme/tokens.ts`); never hardcode a colour or font name. Text in the primary
   colour uses `primaryText` (fills use `primary`). Keep the web's bottom-right corner free (hosting
   badge): bottom-anchored UI uses `useInsets()`.
+- **Privacy policy** (`public/privacy.html`, linked from Google's OAuth consent screen) is a public
+  promise: keep it true. Google Calendar event titles/details never go to AI (the planner only
+  sends free slots it computed). Any change to what Nhịp stores, sends or to whom (new AI
+  provider, new scope, new table of personal data) updates that page and its date in the same PR.
 - Shared pure code in `supabase/functions/_shared` imports with `.ts` extensions (Deno + Jest).
 - Don't touch `.github/workflows/*` or deployment config in a bug-fix PR unless the bug is there.

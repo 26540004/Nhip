@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { formatBytes } from '../../../supabase/functions/_shared/audio-retention.ts';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
@@ -18,6 +18,7 @@ import { storageUsage } from '../../lib/api/functions';
 import { queryClient, queryPersister } from '../../lib/api/queryClient';
 import { isDemo } from '../../lib/api/supabase';
 import { exportAll } from '../../lib/export/exportData';
+import { PRIVACY_URL } from '../../lib/links';
 import { useTheme } from '../../theme/ThemeProvider';
 import { signOut } from '../auth/session';
 
@@ -121,6 +122,18 @@ export function DataScreen() {
           loading={busy}
           disabled={!online && !isDemo}
           onPress={() => void run()}
+        />
+      </Card>
+      <Card>
+        <AppText variant="section">{vi.settingsPages.data.privacyTitle}</AppText>
+        <AppText variant="secondary" tone="muted">
+          {vi.settingsPages.data.privacyHelp}
+        </AppText>
+        <Button
+          label={vi.settingsPages.data.privacyOpen}
+          variant="secondary"
+          icon={<Ionicons name="open-outline" size={18} color={colors.textHeading} />}
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
         />
       </Card>
       <Card>
