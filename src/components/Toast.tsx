@@ -28,8 +28,8 @@ export function showToast(message: string, opts: { tone?: 'info' | 'error'; acti
   }));
 }
 
-const ENTER = FadeInDown.springify().damping(16).stiffness(220).reduceMotion(ReduceMotion.System);
-const EXIT = FadeOutDown.duration(180).reduceMotion(ReduceMotion.System);
+const ENTER = FadeInDown.springify().damping(20).stiffness(420).reduceMotion(ReduceMotion.System);
+const EXIT = FadeOutDown.duration(140).reduceMotion(ReduceMotion.System);
 
 /** A glass pill that springs up above the tab bar and slips away again. */
 export function ToastHost() {

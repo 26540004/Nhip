@@ -233,13 +233,14 @@ export const touchTarget = 44;
 export const motion = {
   sheetMs: 280,
   proposalStaggerMs: 40,
-  /** Springs (Reanimated): sheets settle with a small bounce; presses squash and bounce back. */
-  sheetSpring: { damping: 20, stiffness: 230, mass: 0.9 },
-  pressIn: { damping: 22, stiffness: 520, mass: 0.6 },
-  pressOut: { damping: 11, stiffness: 300, mass: 0.7 },
+  /** Springs (Reanimated), tuned snappy: sheets settle in ≈ 0.25 s with a small bounce; presses squash and bounce back. */
+  sheetSpring: { damping: 26, stiffness: 420, mass: 0.8 },
+  sheetExitMs: 160,
+  pressIn: { damping: 28, stiffness: 1000, mass: 0.5 },
+  pressOut: { damping: 15, stiffness: 600, mass: 0.55 },
   /** The selection droplet: a quick head and a lazier tail, so it stretches while it moves. */
-  dropletHead: { damping: 18, stiffness: 320, mass: 0.7 },
-  dropletTail: { damping: 22, stiffness: 140, mass: 0.9 },
+  dropletHead: { damping: 24, stiffness: 620, mass: 0.6 },
+  dropletTail: { damping: 26, stiffness: 260, mass: 0.7 },
 } as const;
 
 export const breakpoints = { twoPane: 768, desktop: 1024 } as const;

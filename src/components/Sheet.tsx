@@ -19,7 +19,7 @@ import { Glass, webBlur } from './Glass';
 
 /** Extra glass under the sheet, so its springy overshoot never shows a gap at the bottom. */
 const OVERSHOOT = 48;
-const EXIT_MS = 200;
+const EXIT_MS = motion.sheetExitMs;
 
 /**
  * Bottom sheet (phone) / centred dialog (desktop) made of Liquid Glass. It rises on a spring
@@ -56,7 +56,7 @@ export function Sheet({
     if (!mounted) return;
     if (visible) {
       drag.set(0);
-      progress.set(reduced ? withTiming(1, { duration: 160 }) : withSpring(1, motion.sheetSpring));
+      progress.set(reduced ? withTiming(1, { duration: 140 }) : withSpring(1, motion.sheetSpring));
       return;
     }
     progress.set(withTiming(0, { duration: EXIT_MS, easing: Easing.in(Easing.cubic) }));

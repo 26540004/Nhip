@@ -52,22 +52,19 @@ export function Droplet({ rect, axis = 'x', radius }: { rect: DropletRect | null
     const start = Math.min(lead.value, lag.value);
     const stretch = Math.abs(lead.value - lag.value);
     const squash = Math.min(0.16, stretch / 360); // thinner while stretched, like a drop in motion
+    // Position by transform (composited, smooth); only the stretch changes the size.
     return axis === 'x'
       ? {
           opacity: shown.value,
-          left: start,
           width: size.value + stretch,
-          top: cross.value,
           height: crossSize.value,
-          transform: [{ scaleY: 1 - squash }],
+          transform: [{ translateX: start }, { translateY: cross.value }, { scaleY: 1 - squash }],
         }
       : {
           opacity: shown.value,
-          top: start,
           height: size.value + stretch,
-          left: cross.value,
           width: crossSize.value,
-          transform: [{ scaleX: 1 - squash }],
+          transform: [{ translateX: cross.value }, { translateY: start }, { scaleX: 1 - squash }],
         };
   });
 
@@ -77,6 +74,8 @@ export function Droplet({ rect, axis = 'x', radius }: { rect: DropletRect | null
       style={[
         {
           position: 'absolute',
+          left: 0,
+          top: 0,
           borderRadius: radius,
           backgroundColor: glass.tint,
           borderWidth: 1,

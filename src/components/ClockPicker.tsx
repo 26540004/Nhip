@@ -43,8 +43,8 @@ import { type ColorTokens, fade } from '../theme/tokens';
 import { noOutline } from '../theme/web';
 import { AppText } from './AppText';
 
-const HEAD_SPRING = { damping: 20, stiffness: 420, mass: 0.6 };
-const SWITCH_SPRING = { damping: 18, stiffness: 170, mass: 0.8 };
+const HEAD_SPRING = { damping: 26, stiffness: 900, mass: 0.5 };
+const SWITCH_SPRING = { damping: 24, stiffness: 420, mass: 0.6 };
 /** Comet tail: segments every 4°, fading out. */
 const TAIL = Array.from({ length: 9 }, (_, i) => ({ angle: -(i + 1) * 4, opacity: 0.95 * Math.pow(1 - (i + 1) / 10, 1.3) }));
 
@@ -141,7 +141,7 @@ export function ClockPicker({
     energy.set(
       withSequence(withTiming(1, { duration: 70 }), withDelay(160, withTiming(0, { duration: 600, easing: Easing.out(Easing.quad) }))),
     );
-    pulse.set(withSequence(withTiming(1.3, { duration: 80 }), withSpring(1, { damping: 12, stiffness: 260 })));
+    pulse.set(withSequence(withTiming(1.3, { duration: 60 }), withSpring(1, { damping: 14, stiffness: 520 })));
   };
 
   const moveHead = (u: ClockUnit, steps: number) => {
@@ -155,7 +155,7 @@ export function ClockPicker({
     if (reduced || steps === 0) return;
     const shift = u === 'hour' ? hourShift : minuteShift;
     // Odometer: going up, the new digits rise from below; going down, they drop from above.
-    shift.set(withSequence(withTiming(steps > 0 ? 8 : -8, { duration: 0 }), withSpring(0, { damping: 16, stiffness: 320 })));
+    shift.set(withSequence(withTiming(steps > 0 ? 7 : -7, { duration: 0 }), withSpring(0, { damping: 20, stiffness: 700 })));
   };
 
   const apply = (next: number, u: ClockUnit, steps: number) => {
@@ -184,7 +184,7 @@ export function ClockPicker({
     const now = ((headTarget.current % 360) + 360) % 360;
     headTarget.current += (angleDelta((now * Math.PI) / 180, (want * Math.PI) / 180) * 180) / Math.PI;
     head.set(reduced ? headTarget.current : withSpring(headTarget.current, SWITCH_SPRING));
-    minuteFade.set(withTiming(u === 'minute' ? 1 : 0, { duration: reduced ? 0 : 220 }));
+    minuteFade.set(withTiming(u === 'minute' ? 1 : 0, { duration: reduced ? 0 : 160 }));
   };
 
   // A value set from outside (typed "9:07", reopening the sheet) moves the head too.
