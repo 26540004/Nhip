@@ -2,6 +2,7 @@ import {
   b64u,
   encryptPayload,
   fromB64u,
+  generateVapidKeys,
   isPushEndpoint,
   sendWebPush,
   vapidAuthorization,
@@ -57,6 +58,30 @@ describe('web push (RFC 8291 / 8292)', () => {
     const ok = await crypto.subtle.verify(
       { name: 'ECDSA', hash: 'SHA-256' },
       kp.publicKey,
+      fromB64u(sig!) as Uint8Array<ArrayBuffer>,
+      new TextEncoder().encode(`${hd}.${cl}`),
+    );
+    expect(ok).toBe(true);
+  });
+
+  it('makes its own VAPID key pair that signs tokens the push service can verify', async () => {
+    const made = await generateVapidKeys();
+    expect(fromB64u(made.publicKey)).toHaveLength(65);
+    expect(fromB64u(made.privateKey)).toHaveLength(32);
+    expect((await generateVapidKeys()).publicKey).not.toBe(made.publicKey);
+    const h = await vapidAuthorization('https://fcm.googleapis.com/fcm/send/abc', { ...made, subject: 'https://nhip.example' }, Date.now());
+    const [, t] = h.match(/^vapid t=([^,]+), k=(.+)$/)!;
+    const [hd, cl, sig] = t!.split('.');
+    const key = await crypto.subtle.importKey(
+      'raw',
+      fromB64u(made.publicKey) as Uint8Array<ArrayBuffer>,
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify'],
+    );
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
       fromB64u(sig!) as Uint8Array<ArrayBuffer>,
       new TextEncoder().encode(`${hd}.${cl}`),
     );

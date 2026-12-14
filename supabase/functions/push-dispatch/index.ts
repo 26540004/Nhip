@@ -19,11 +19,42 @@ import {
 } from '../_shared/brief-core.ts';
 import { env, isServiceCall, serviceClient } from '../_shared/context.ts';
 import { sendExpoPush, type PushMessage } from '../_shared/expo-push.ts';
-import { sendWebPush, type Subscription } from '../_shared/web-push.ts';
+import { generateVapidKeys, sendWebPush, type Subscription } from '../_shared/web-push.ts';
 import { corsHeaders, errorResponse, json, log } from '../_shared/http.ts';
 import type { Weekday } from '../_shared/planning/tz.ts';
 
 const FN = 'push-dispatch';
+
+type Vapid = { publicKey: string; privateKey: string; subject: string };
+type KeyRow = { public_key: string; private_key: string };
+
+/**
+ * VAPID keys: the VAPID_* function secrets when set; otherwise the pair this function made on its
+ * first run (private key in Vault, public key in app_config for the app). Never logged.
+ */
+async function vapidKeys(db: ReturnType<typeof serviceClient>): Promise<Vapid | null> {
+  const subject = env('VAPID_SUBJECT') ?? env('WEB_APP_URL') ?? '';
+  if (!/^(https:|mailto:)/.test(subject)) return null;
+  const pub = env('VAPID_PUBLIC_KEY');
+  const priv = env('VAPID_PRIVATE_KEY');
+  if (pub && priv) return { publicKey: pub, privateKey: priv, subject };
+  const read = async () => ((await db.rpc('read_vapid_keys')).data as KeyRow[] | null)?.[0] ?? null;
+  const stored = await read();
+  if (stored) return { publicKey: stored.public_key, privateKey: stored.private_key, subject };
+  const made = await generateVapidKeys();
+  const saved = await db.rpc('store_vapid_keys', { p_public: made.publicKey, p_private: made.privateKey });
+  if (saved.error) {
+    log(FN, { event: 'vapid_store_failed' });
+    return null;
+  }
+  if (saved.data === made.publicKey) {
+    log(FN, { event: 'vapid_created' });
+    return { ...made, subject };
+  }
+  // Another run stored its pair first: use that one.
+  const other = await read();
+  return other ? { publicKey: other.public_key, privateKey: other.private_key, subject } : null;
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -40,12 +71,8 @@ Deno.serve(async (req) => {
     webByUser.set(w.user_id, [...(webByUser.get(w.user_id) ?? []), w]);
     if (!byUser.has(w.user_id)) byUser.set(w.user_id, []);
   }
-  const vapid = {
-    publicKey: env('VAPID_PUBLIC_KEY') ?? '',
-    privateKey: env('VAPID_PRIVATE_KEY') ?? '',
-    subject: env('VAPID_SUBJECT') ?? '',
-  };
-  const webReady = Boolean(vapid.publicKey && vapid.privateKey && /^(https:|mailto:)/.test(vapid.subject));
+  const vapid = (await vapidKeys(db)) ?? { publicKey: '', privateKey: '', subject: '' };
+  const webReady = Boolean(vapid.publicKey && vapid.privateKey);
   // Local end-to-end tests only (a fake push service); unset in production.
   const extraOrigins = (env('WEB_PUSH_TEST_ORIGIN') ?? '').split(',').filter(Boolean);
   const goneWeb: string[] = [];

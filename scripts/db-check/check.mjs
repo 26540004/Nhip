@@ -302,6 +302,23 @@ if (!process.exitCode) {
   await q('update app_config set ai_shared = true');
   check((await shared(A)) === true, 'ai key: the admin can let everyone use the project key');
   check(!(await q(`select has_table_privilege('anon', 'public.app_config', 'select') v`))[0].v, 'app_config: anon has no access');
+
+  // Web Push keys made by the server (migration 017): users read the public key only.
+  await as(A, async () => {
+    check(await fails(`select store_vapid_keys('pub-a', 'priv-a')`), 'vapid: a user cannot store keys');
+    check(await fails('select * from read_vapid_keys()'), 'vapid: a user cannot read the private key');
+  });
+  const first = (await asService(() => q(`select store_vapid_keys('pub-1', 'priv-1') k`)))[0].k;
+  const second = (await asService(() => q(`select store_vapid_keys('pub-2', 'priv-2') k`)))[0].k;
+  check(first === 'pub-1' && second === 'pub-1', 'vapid: the first key pair wins');
+  const keys = await asService(() => q('select * from read_vapid_keys()'));
+  check(keys.length === 1 && keys[0].private_key === 'priv-1', 'vapid: the server reads the stored pair');
+  check((await q(`select count(*)::int n from vault.secrets where name = 'vapid_private'`))[0].n === 1, 'vapid: one Vault secret');
+  await as(A, async () => {
+    check((await q('select vapid_public from app_config'))[0].vapid_public === 'pub-1', 'vapid: users read the public key');
+    await q(`update app_config set vapid_public = 'evil'`).catch(() => null);
+  });
+  check((await q('select vapid_public from app_config'))[0].vapid_public === 'pub-1', 'vapid: users cannot change the public key');
 }
 
 } catch (e) { console.log('FAIL exception', e.message); process.exitCode = 1; }

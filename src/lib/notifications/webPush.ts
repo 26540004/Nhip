@@ -6,8 +6,25 @@
 import { requireSupabase } from '../api/supabase';
 import { b64u, fromB64u } from '../../../supabase/functions/_shared/web-push.ts';
 
-/** Public by design (VAPID public key). Set EXPO_PUBLIC_VAPID_PUBLIC_KEY in the web build. */
-const VAPID_PUBLIC_KEY = process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY ?? '';
+/** Optional override in the web build; otherwise the server's key from app_config (public by design). */
+const BUILD_VAPID_KEY = process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY ?? '';
+let serverKey: string | null = null;
+
+/**
+ * VAPID public key. push-dispatch creates the key pair on its first run and publishes the public
+ * half in app_config, so nothing has to be set in the build. Empty until then (or offline).
+ */
+export async function vapidPublicKey(): Promise<string> {
+  if (BUILD_VAPID_KEY) return BUILD_VAPID_KEY;
+  if (serverKey) return serverKey;
+  try {
+    const { data } = await requireSupabase().from('app_config').select('vapid_public').eq('id', 1).maybeSingle();
+    serverKey = (data as { vapid_public?: string | null } | null)?.vapid_public ?? null;
+  } catch {
+    serverKey = null;
+  }
+  return serverKey ?? '';
+}
 
 export type WebPushState = 'unsupported' | 'needs-install' | 'undetermined' | 'granted' | 'denied';
 
@@ -29,7 +46,7 @@ export function isInstalled(): boolean {
 }
 
 export async function webPushState(): Promise<WebPushState> {
-  if (!VAPID_PUBLIC_KEY) return 'unsupported';
+  if (!(await vapidPublicKey())) return 'unsupported';
   // iPhone: push only exists for the Home Screen app, not in a Safari tab.
   if (isIOS() && !isInstalled()) return 'needs-install';
   if (!hasApis()) return 'unsupported';
@@ -58,7 +75,7 @@ export async function enableWebPush(): Promise<WebPushState> {
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: fromB64u(VAPID_PUBLIC_KEY) as Uint8Array<ArrayBuffer>,
+      applicationServerKey: fromB64u(await vapidPublicKey()) as Uint8Array<ArrayBuffer>,
     }));
   await saveSubscription(sub);
   return 'granted';

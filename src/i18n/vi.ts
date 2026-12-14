@@ -763,7 +763,7 @@ export const vi = {
     privacy: 'Không gửi nội dung ghi chú cho AI',
     privacyHelp: 'Khi bật, AI chỉ nhận tiêu đề, thời lượng, hạn chót và giờ. Chuyển giọng nói thành chữ và tóm tắt ghi chú sẽ tắt.',
     providers:
-      'Gemini là AI chính; khi Gemini lỗi hoặc hết lượt, Nhịp tự chuyển sang Groq. Khi cả hai không dùng được, Nhịp vẫn xếp lịch bằng quy tắc.',
+      'AI dùng Google Gemini. Khi một model bận, Nhịp tự chuyển sang model Gemini khác. Khi AI không dùng được, Nhịp vẫn xếp lịch bằng quy tắc.',
     sections: { schedule: 'Lịch & giờ giấc', app: 'Ứng dụng', data: 'Dữ liệu' },
     appearanceSummary: (theme: string, cat: string | null) => (cat ? `${theme} · bé mèo ${cat}` : theme),
     replayOnboarding: 'Xem lại hướng dẫn bắt đầu',

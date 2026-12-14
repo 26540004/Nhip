@@ -1,4 +1,12 @@
-import { report, reportException, reportFunctionError, setAutoReport, setReporterAdmin, setReporterRoute } from '../lib/errors/reporter';
+import {
+  isForeignScriptError,
+  report,
+  reportException,
+  reportFunctionError,
+  setAutoReport,
+  setReporterAdmin,
+  setReporterRoute,
+} from '../lib/errors/reporter';
 
 const mockInvoke = jest.fn().mockResolvedValue({ data: { issue: 7 }, error: null });
 jest.mock('../lib/api/supabase', () => ({ requireSupabase: () => ({ functions: { invoke: mockInvoke } }) }));
@@ -52,5 +60,21 @@ describe('error reporter (admin only)', () => {
     await flush();
     expect(mockInvoke).not.toHaveBeenCalled();
     expect(await report({ kind: 'manual', message: 'Báo lỗi thủ công', description: 'lỗi lịch' }, { manual: true })).toEqual({ issue: 7 });
+  });
+
+  it('ignores errors from scripts it cannot see into (other sites, browser extensions)', async () => {
+    // A cross-origin script (an extension, the hosting badge, Google sign-in) fails: the browser
+    // only says "Script error." with no error object and no file. Reported on 14/12 from `/`.
+    expect(isForeignScriptError({ message: 'Script error.', error: null, filename: '' })).toBe(true);
+    expect(
+      isForeignScriptError({ message: 'Uncaught TypeError: x', error: new TypeError('x'), filename: 'chrome-extension://abc/content.js' }),
+    ).toBe(true);
+    expect(
+      isForeignScriptError({
+        message: 'Uncaught TypeError: x',
+        error: new TypeError('x'),
+        filename: 'https://nhip.example/_expo/static/js/web/entry.js',
+      }),
+    ).toBe(false);
   });
 });

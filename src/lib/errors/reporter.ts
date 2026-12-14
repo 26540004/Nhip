@@ -106,12 +106,24 @@ export function reportException(e: unknown, kind: 'crash' | 'error' = 'error') {
   void report({ kind, message: `${err.name}: ${err.message}`, stack: err.stack });
 }
 
+/**
+ * Errors from scripts we cannot see into: a cross-origin script (a browser extension, the hosting
+ * badge, Google sign-in) only surfaces as a bare "Script error." with no error object, and
+ * extension scripts name their own file. Neither is a Nhịp bug and neither can be traced.
+ */
+export function isForeignScriptError(ev: { message?: string; error?: unknown; filename?: string }): boolean {
+  if (/^(chrome|moz|safari(-web)?)-extension:/i.test(ev.filename ?? '')) return true;
+  return !ev.error && /^script error\.?$/i.test((ev.message ?? '').trim());
+}
+
 /** Global handlers: uncaught errors and unhandled promise rejections. Installed once. */
 export function installGlobalHandlers() {
   if (installed) return;
   installed = true;
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    window.addEventListener('error', (ev) => reportException(ev.error ?? ev.message));
+    window.addEventListener('error', (ev) => {
+      if (!isForeignScriptError(ev)) reportException(ev.error ?? ev.message);
+    });
     window.addEventListener('unhandledrejection', (ev) => reportException(ev.reason));
     return;
   }

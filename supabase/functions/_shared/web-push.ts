@@ -3,8 +3,9 @@
  * in Deno (Edge Functions) and Node/Jest alike. No Apple Developer Program needed.
  *  - Payload encryption: RFC 8291 (aes128gcm, RFC 8188), verified against RFC 8291 Appendix A.
  *  - Sender identity: VAPID, RFC 8292 (ES256 JWT).
- * Keys: VAPID_PUBLIC_KEY (65-byte uncompressed point) and VAPID_PRIVATE_KEY (32-byte scalar),
- * both base64url — generate once with `node scripts/vapid-keys.mjs`.
+ * Keys: VAPID public key (65-byte uncompressed point) and private key (32-byte scalar), both
+ * base64url. push-dispatch makes them on its first run (`generateVapidKeys`, private key kept in
+ * Vault); VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY secrets, when set, are used instead.
  */
 const enc = new TextEncoder();
 
@@ -34,6 +35,15 @@ const buf = (u: Uint8Array) => u as Uint8Array<ArrayBuffer>;
 async function hmac(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
   const k = await crypto.subtle.importKey('raw', buf(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return new Uint8Array(await crypto.subtle.sign('HMAC', k, buf(data)));
+}
+
+/** A fresh VAPID key pair (P-256): public = raw 65-byte point, private = 32-byte scalar (base64url). */
+export async function generateVapidKeys(): Promise<{ publicKey: string; privateKey: string }> {
+  const kp = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+  const pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const { d } = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  if (!d) throw new Error('vapid: no private scalar');
+  return { publicKey: b64u(pub), privateKey: d };
 }
 
 /** JWK for a P-256 key from its raw public point (65 bytes) and, optionally, private scalar. */
